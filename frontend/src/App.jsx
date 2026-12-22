@@ -1,80 +1,62 @@
-import { useEffect, useState } from 'react';
-import { apiFetch } from './api/client.js';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import Navbar from './components/Navbar.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
+import HomePage from './pages/HomePage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import RolePlaceholderPage from './pages/RolePlaceholderPage.jsx';
 
 export default function App() {
-  const [health, setHealth] = useState(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-
-  async function checkHealth() {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiFetch('/api/health');
-      setHealth(data);
-    } catch (err) {
-      setHealth(null);
-      setError(err.message || 'Unable to reach API');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    checkHealth();
-  }, []);
-
   return (
-    <main className="page">
-      <section className="card">
-        <span className="badge">Phase 0 • Setup &amp; Health Check</span>
-        <h1>ChargeNanban</h1>
-        <p className="subtitle">
-          Community EV charger-sharing platform. Verifying API and PostGIS connectivity.
-        </p>
+    <BrowserRouter>
+      <AuthProvider>
+        <Navbar />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
 
-        <div className="status-box">
-          {loading && <p className="label">Checking API health...</p>}
+          <Route
+            path="/driver"
+            element={
+              <ProtectedRoute allowedRoles={['driver']}>
+                <RolePlaceholderPage
+                  title="Driver Dashboard"
+                  description="Only authenticated drivers can view this page."
+                  nextPhaseNote="Map search, range check, host ranking, and bookings arrive in Phases 4–7."
+                />
+              </ProtectedRoute>
+            }
+          />
 
-          {!loading && error && (
-            <div className="status-row">
-              <span className="label">API Status</span>
-              <span className="value error">Unreachable ({error})</span>
-            </div>
-          )}
+          <Route
+            path="/host"
+            element={
+              <ProtectedRoute allowedRoles={['host']}>
+                <RolePlaceholderPage
+                  title="Host Dashboard"
+                  description="Only authenticated hosts can view this page."
+                  nextPhaseNote="Charger listing management arrives in Phase 2."
+                />
+              </ProtectedRoute>
+            }
+          />
 
-          {!loading && health && (
-            <>
-              <div className="status-row">
-                <span className="label">API Status</span>
-                <span className={`value ${health.status === 'ok' ? 'ok' : 'warn'}`}>
-                  {health.status}
-                </span>
-              </div>
-              <div className="status-row">
-                <span className="label">Database</span>
-                <span className={`value ${health.database === 'connected' ? 'ok' : 'error'}`}>
-                  {health.database}
-                </span>
-              </div>
-              <div className="status-row">
-                <span className="label">PostGIS</span>
-                <span className="value">{health.postgisVersion || 'N/A'}</span>
-              </div>
-              <div className="status-row">
-                <span className="label">Currency / Timezone</span>
-                <span className="value">
-                  {health.currency} / {health.timezone}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-
-        <button type="button" onClick={checkHealth} disabled={loading}>
-          {loading ? 'Checking...' : 'Re-check Health'}
-        </button>
-      </section>
-    </main>
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <RolePlaceholderPage
+                  title="Admin Dashboard"
+                  description="Only the seeded admin account can view this page."
+                  nextPhaseNote="Pending host verification arrives in Phase 3."
+                />
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
