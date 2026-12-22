@@ -1,0 +1,4 @@
+@ChargeNanban_Api_HostAddress = http://localhost:5083
+
+GET {{ChargeNanban_Api_HostAddress}}/api/health
+Accept: application/json

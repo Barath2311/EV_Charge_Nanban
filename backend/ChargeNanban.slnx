@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChargeNanban.Api/ChargeNanban.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChargeNanban.Tests/ChargeNanban.Tests.csproj" />
+  </Folder>
+</Solution>
