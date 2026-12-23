@@ -26,6 +26,102 @@ namespace ChargeNanban.Api.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ChargeNanban.Api.Entities.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("driver_id");
+
+                    b.Property<DateTimeOffset>("EndTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<decimal>("EstimatedCost")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("estimated_cost");
+
+                    b.Property<decimal>("EstimatedKwh")
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("estimated_kwh");
+
+                    b.Property<Guid>("HostListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("host_listing_id");
+
+                    b.Property<short>("OtpAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("otp_attempts");
+
+                    b.Property<DateTimeOffset?>("OtpExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("otp_expires_at");
+
+                    b.Property<string>("OtpHash")
+                        .HasColumnType("text")
+                        .HasColumnName("otp_hash");
+
+                    b.Property<DateTimeOffset?>("OtpVerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("otp_verified_at");
+
+                    b.Property<decimal>("PricePerKwhSnapshot")
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("price_per_kwh_snapshot");
+
+                    b.Property<DateTimeOffset>("StartTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("confirmed")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DriverId", "StartTime")
+                        .HasDatabaseName("ix_bookings_driver_start");
+
+                    b.HasIndex("HostListingId", "StartTime")
+                        .HasDatabaseName("ix_bookings_host_start");
+
+                    b.ToTable("bookings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bookings_estimated_cost", "estimated_cost >= 0");
+
+                            t.HasCheckConstraint("ck_bookings_estimated_kwh", "estimated_kwh >= 0");
+
+                            t.HasCheckConstraint("ck_bookings_price_snapshot", "price_per_kwh_snapshot >= 0");
+
+                            t.HasCheckConstraint("ck_bookings_status", "status IN ('confirmed', 'active', 'completed', 'cancelled', 'expired')");
+
+                            t.HasCheckConstraint("ck_bookings_time_order", "end_time > start_time");
+                        });
+                });
+
             modelBuilder.Entity("ChargeNanban.Api.Entities.HostListing", b =>
                 {
                     b.Property<Guid>("Id")
@@ -243,6 +339,25 @@ namespace ChargeNanban.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_users_role", "role IN ('driver', 'host', 'admin')");
                         });
+                });
+
+            modelBuilder.Entity("ChargeNanban.Api.Entities.Booking", b =>
+                {
+                    b.HasOne("ChargeNanban.Api.Entities.User", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChargeNanban.Api.Entities.HostListing", "HostListing")
+                        .WithMany()
+                        .HasForeignKey("HostListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("HostListing");
                 });
 
             modelBuilder.Entity("ChargeNanban.Api.Entities.HostListing", b =>

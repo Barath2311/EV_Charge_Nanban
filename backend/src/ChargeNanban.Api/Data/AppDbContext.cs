@@ -7,6 +7,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<HostListing> HostListings => Set<HostListing>();
+    public DbSet<Booking> Bookings => Set<Booking>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -222,6 +223,111 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             entity.HasIndex(h => h.OwnerId)
                 .HasDatabaseName("ix_host_listings_owner_id");
+        });
+
+        modelBuilder.Entity<Booking>(entity =>
+        {
+            entity.ToTable("bookings", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_bookings_time_order",
+                    "end_time > start_time");
+                table.HasCheckConstraint(
+                    "ck_bookings_status",
+                    "status IN ('confirmed', 'active', 'completed', 'cancelled', 'expired')");
+                table.HasCheckConstraint(
+                    "ck_bookings_price_snapshot",
+                    "price_per_kwh_snapshot >= 0");
+                table.HasCheckConstraint(
+                    "ck_bookings_estimated_kwh",
+                    "estimated_kwh >= 0");
+                table.HasCheckConstraint(
+                    "ck_bookings_estimated_cost",
+                    "estimated_cost >= 0");
+            });
+
+            entity.HasKey(b => b.Id);
+
+            entity.Property(b => b.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(b => b.DriverId)
+                .HasColumnName("driver_id")
+                .IsRequired();
+
+            entity.Property(b => b.HostListingId)
+                .HasColumnName("host_listing_id")
+                .IsRequired();
+
+            entity.Property(b => b.StartTime)
+                .HasColumnName("start_time")
+                .IsRequired();
+
+            entity.Property(b => b.EndTime)
+                .HasColumnName("end_time")
+                .IsRequired();
+
+            entity.Property(b => b.Status)
+                .HasColumnName("status")
+                .HasDefaultValue(BookingStatuses.Confirmed)
+                .IsRequired()
+                .HasMaxLength(20);
+
+            entity.Property(b => b.PricePerKwhSnapshot)
+                .HasColumnName("price_per_kwh_snapshot")
+                .HasColumnType("numeric(8,2)")
+                .IsRequired();
+
+            entity.Property(b => b.EstimatedKwh)
+                .HasColumnName("estimated_kwh")
+                .HasColumnType("numeric(8,2)")
+                .IsRequired();
+
+            entity.Property(b => b.EstimatedCost)
+                .HasColumnName("estimated_cost")
+                .HasColumnType("numeric(10,2)")
+                .IsRequired();
+
+            entity.Property(b => b.OtpHash)
+                .HasColumnName("otp_hash");
+
+            entity.Property(b => b.OtpExpiresAt)
+                .HasColumnName("otp_expires_at");
+
+            entity.Property(b => b.OtpAttempts)
+                .HasColumnName("otp_attempts")
+                .HasDefaultValue((short)0)
+                .IsRequired();
+
+            entity.Property(b => b.OtpVerifiedAt)
+                .HasColumnName("otp_verified_at");
+
+            entity.Property(b => b.CreatedAt)
+                .HasColumnName("created_at")
+                .HasDefaultValueSql("now()")
+                .IsRequired();
+
+            entity.Property(b => b.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasDefaultValueSql("now()")
+                .IsRequired();
+
+            entity.HasOne(b => b.Driver)
+                .WithMany()
+                .HasForeignKey(b => b.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.HostListing)
+                .WithMany()
+                .HasForeignKey(b => b.HostListingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(b => new { b.DriverId, b.StartTime })
+                .HasDatabaseName("ix_bookings_driver_start");
+
+            entity.HasIndex(b => new { b.HostListingId, b.StartTime })
+                .HasDatabaseName("ix_bookings_host_start");
         });
     }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { apiFetch } from '../api/client.js';
+import BookingModal from '../components/BookingModal.jsx';
 import RouteMap from '../components/RouteMap.jsx';
 
 const DEFAULT_ORIGIN = { lat: 13.0827, lon: 80.2707 }; // Chennai
@@ -19,6 +20,7 @@ export default function RangeCheckPage() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [bookingHost, setBookingHost] = useState(null);
 
   function handleMapPick(mode, point) {
     if (mode === 'origin') {
@@ -313,11 +315,29 @@ export default function RangeCheckPage() {
                     <ScoreBar label="Rating (15%)" value={host.scoreBreakdown.ratingScore} />
                     <ScoreBar label="Open (10%)" value={host.scoreBreakdown.availabilityScore} />
                   </div>
+
+                  <div className="actions-row" style={{ marginTop: '0.85rem' }}>
+                    <button
+                      type="button"
+                      className="btn-sm"
+                      onClick={() => setBookingHost(host)}
+                    >
+                      Book Slot at #{host.rank}
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
           )}
         </section>
+      )}
+
+      {bookingHost && (
+        <BookingModal
+          host={bookingHost}
+          defaultKwh={bookingHost.shortfallKwhWithDetour || 10}
+          onClose={() => setBookingHost(null)}
+        />
       )}
     </main>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api/client.js';
+import BookingModal from '../components/BookingModal.jsx';
 import SearchMap from '../components/SearchMap.jsx';
 
 const DEFAULT_CENTER = { lat: 13.0827, lon: 80.2707 }; // Chennai
@@ -18,6 +19,7 @@ export default function MapSearchPage() {
   const [error, setError] = useState('');
   const [geoMessage, setGeoMessage] = useState('');
   const [selectedHostId, setSelectedHostId] = useState(null);
+  const [bookingHost, setBookingHost] = useState(null);
 
   async function runSearch(nextCenter = center) {
     setLoading(true);
@@ -237,11 +239,28 @@ export default function MapSearchPage() {
                       : 'New host'}
                   </span>
                 </div>
+
+                <div className="actions-row" style={{ marginTop: '0.75rem' }}>
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setBookingHost(host);
+                    }}
+                  >
+                    Book Slot
+                  </button>
+                </div>
               </article>
             ))}
           </div>
         </section>
       </div>
+
+      {bookingHost && (
+        <BookingModal host={bookingHost} onClose={() => setBookingHost(null)} />
+      )}
     </main>
   );
 }

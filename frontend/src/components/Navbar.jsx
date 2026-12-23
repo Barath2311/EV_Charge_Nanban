@@ -25,6 +25,9 @@ export default function Navbar() {
           {user ? (
             <>
               <Link to={`/${user.role}`}>Dashboard</Link>
+              {(user.role === 'driver' || user.role === 'host') && (
+                <Link to="/bookings">Bookings</Link>
+              )}
               <span className={`role-pill role-${user.role}`}>{user.role}</span>
               <span className="nav-user">{user.fullName}</span>
               <button type="button" className="btn-secondary btn-sm" onClick={handleLogout}>
