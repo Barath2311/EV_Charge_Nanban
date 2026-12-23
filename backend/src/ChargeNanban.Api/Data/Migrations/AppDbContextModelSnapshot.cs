@@ -122,6 +122,120 @@ namespace ChargeNanban.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ChargeNanban.Api.Entities.ChargingSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("DisputeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("dispute_reason");
+
+                    b.Property<string>("DriverConfirmationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("driver_confirmation_status");
+
+                    b.Property<DateTimeOffset?>("DriverConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("driver_confirmed_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<bool>("ExceedsTheoreticalMax")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("exceeds_theoretical_max");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("PaymentMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("MOCK")
+                        .HasColumnName("payment_mode");
+
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payment_reference");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("payment_status");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<decimal>("TheoreticalMaxKwh")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(8,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("theoretical_max_kwh");
+
+                    b.Property<decimal>("TotalCost")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(10,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("total_cost");
+
+                    b.Property<decimal>("UnitPriceSnapshot")
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("unit_price_snapshot");
+
+                    b.Property<decimal>("UnitsKwh")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(8,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("units_kwh");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_charging_sessions_booking_unique");
+
+                    b.ToTable("charging_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_charging_sessions_confirmation", "driver_confirmation_status IN ('pending', 'confirmed', 'disputed')");
+
+                            t.HasCheckConstraint("ck_charging_sessions_payment_mode", "payment_mode = 'MOCK'");
+
+                            t.HasCheckConstraint("ck_charging_sessions_payment_status", "payment_status IN ('pending', 'paid_mock')");
+
+                            t.HasCheckConstraint("ck_charging_sessions_time_order", "ended_at IS NULL OR ended_at >= started_at");
+
+                            t.HasCheckConstraint("ck_charging_sessions_total_cost", "total_cost >= 0");
+
+                            t.HasCheckConstraint("ck_charging_sessions_units", "units_kwh >= 0");
+                        });
+                });
+
             modelBuilder.Entity("ChargeNanban.Api.Entities.HostListing", b =>
                 {
                     b.Property<Guid>("Id")
@@ -358,6 +472,17 @@ namespace ChargeNanban.Api.Data.Migrations
                     b.Navigation("Driver");
 
                     b.Navigation("HostListing");
+                });
+
+            modelBuilder.Entity("ChargeNanban.Api.Entities.ChargingSession", b =>
+                {
+                    b.HasOne("ChargeNanban.Api.Entities.Booking", "Booking")
+                        .WithOne()
+                        .HasForeignKey("ChargeNanban.Api.Entities.ChargingSession", "BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
                 });
 
             modelBuilder.Entity("ChargeNanban.Api.Entities.HostListing", b =>

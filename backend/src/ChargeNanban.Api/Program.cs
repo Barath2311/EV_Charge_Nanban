@@ -27,6 +27,16 @@ if (string.IsNullOrWhiteSpace(connectionString))
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<AdminSeedOptions>(builder.Configuration.GetSection(AdminSeedOptions.SectionName));
 builder.Services.Configure<OsrmOptions>(builder.Configuration.GetSection(OsrmOptions.SectionName));
+builder.Services.Configure<OtpOptions>(builder.Configuration.GetSection(OtpOptions.SectionName));
+
+var otpOptions = builder.Configuration.GetSection(OtpOptions.SectionName).Get<OtpOptions>()
+    ?? throw new InvalidOperationException("OTP configuration section 'Otp' is missing.");
+
+if (string.IsNullOrWhiteSpace(otpOptions.HmacSecret) || otpOptions.HmacSecret.Length < 32)
+{
+    throw new InvalidOperationException(
+        "OTP secret 'Otp:HmacSecret' must be configured and at least 32 characters long.");
+}
 
 var osrmOptions = builder.Configuration.GetSection(OsrmOptions.SectionName).Get<OsrmOptions>() ?? new OsrmOptions();
 builder.Services.AddMemoryCache();
@@ -51,6 +61,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<OtpService>();
 builder.Services.AddHostedService<BookingExpiryService>();
 
 builder.Services

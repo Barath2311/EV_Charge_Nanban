@@ -832,3 +832,42 @@ button:disabled {
   background: #e2e8f0;
   color: #475569;
 }
+
+.session-panel {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.otp-box {
+  margin-top: 0.7rem;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.otp-code {
+  font-size: 1.7rem;
+  letter-spacing: 0.22em;
+  color: #065f46;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.inline-form input {
+  padding: 0.48rem 0.7rem;
+  border: 1px solid #bcccdc;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  width: 185px;
+}

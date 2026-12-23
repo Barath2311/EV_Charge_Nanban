@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import SessionPanel from '../components/SessionPanel.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 function formatIst(iso) {
@@ -124,6 +125,8 @@ export default function BookingsPage() {
                   </button>
                 </div>
               )}
+
+              <SessionPanel booking={b} isDriver={isDriver} onChanged={loadBookings} />
             </article>
           ))}
         </div>

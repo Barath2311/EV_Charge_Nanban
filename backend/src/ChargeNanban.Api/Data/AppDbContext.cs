@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<User> Users => Set<User>();
     public DbSet<HostListing> HostListings => Set<HostListing>();
     public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<ChargingSession> ChargingSessions => Set<ChargingSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -328,6 +329,118 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             entity.HasIndex(b => new { b.HostListingId, b.StartTime })
                 .HasDatabaseName("ix_bookings_host_start");
+        });
+
+        modelBuilder.Entity<ChargingSession>(entity =>
+        {
+            entity.ToTable("charging_sessions", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_charging_sessions_time_order",
+                    "ended_at IS NULL OR ended_at >= started_at");
+                table.HasCheckConstraint(
+                    "ck_charging_sessions_units",
+                    "units_kwh >= 0");
+                table.HasCheckConstraint(
+                    "ck_charging_sessions_total_cost",
+                    "total_cost >= 0");
+                table.HasCheckConstraint(
+                    "ck_charging_sessions_confirmation",
+                    "driver_confirmation_status IN ('pending', 'confirmed', 'disputed')");
+                table.HasCheckConstraint(
+                    "ck_charging_sessions_payment_mode",
+                    "payment_mode = 'MOCK'");
+                table.HasCheckConstraint(
+                    "ck_charging_sessions_payment_status",
+                    "payment_status IN ('pending', 'paid_mock')");
+            });
+
+            entity.HasKey(s => s.Id);
+
+            entity.Property(s => s.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(s => s.BookingId)
+                .HasColumnName("booking_id")
+                .IsRequired();
+
+            entity.Property(s => s.StartedAt)
+                .HasColumnName("started_at")
+                .HasDefaultValueSql("now()")
+                .IsRequired();
+
+            entity.Property(s => s.EndedAt)
+                .HasColumnName("ended_at");
+
+            entity.Property(s => s.UnitsKwh)
+                .HasColumnName("units_kwh")
+                .HasColumnType("numeric(8,3)")
+                .HasDefaultValue(0m)
+                .IsRequired();
+
+            entity.Property(s => s.UnitPriceSnapshot)
+                .HasColumnName("unit_price_snapshot")
+                .HasColumnType("numeric(8,2)")
+                .IsRequired();
+
+            entity.Property(s => s.TotalCost)
+                .HasColumnName("total_cost")
+                .HasColumnType("numeric(10,2)")
+                .HasDefaultValue(0m)
+                .IsRequired();
+
+            entity.Property(s => s.TheoreticalMaxKwh)
+                .HasColumnName("theoretical_max_kwh")
+                .HasColumnType("numeric(8,3)")
+                .HasDefaultValue(0m)
+                .IsRequired();
+
+            entity.Property(s => s.ExceedsTheoreticalMax)
+                .HasColumnName("exceeds_theoretical_max")
+                .HasDefaultValue(false)
+                .IsRequired();
+
+            entity.Property(s => s.DriverConfirmationStatus)
+                .HasColumnName("driver_confirmation_status")
+                .HasDefaultValue(ConfirmationStatuses.Pending)
+                .IsRequired()
+                .HasMaxLength(20);
+
+            entity.Property(s => s.DisputeReason)
+                .HasColumnName("dispute_reason")
+                .HasMaxLength(500);
+
+            entity.Property(s => s.DriverConfirmedAt)
+                .HasColumnName("driver_confirmed_at");
+
+            entity.Property(s => s.PaymentMode)
+                .HasColumnName("payment_mode")
+                .HasDefaultValue("MOCK")
+                .IsRequired()
+                .HasMaxLength(10);
+
+            entity.Property(s => s.PaymentStatus)
+                .HasColumnName("payment_status")
+                .HasDefaultValue(PaymentStatuses.Pending)
+                .IsRequired()
+                .HasMaxLength(20);
+
+            entity.Property(s => s.PaymentReference)
+                .HasColumnName("payment_reference")
+                .HasMaxLength(64);
+
+            entity.Property(s => s.PaidAt)
+                .HasColumnName("paid_at");
+
+            entity.HasOne(s => s.Booking)
+                .WithOne()
+                .HasForeignKey<ChargingSession>(s => s.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(s => s.BookingId)
+                .IsUnique()
+                .HasDatabaseName("ix_charging_sessions_booking_unique");
         });
     }
 }
