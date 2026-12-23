@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import AdminVerificationPage from './pages/AdminVerificationPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -44,11 +45,7 @@ export default function App() {
             path="/admin"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
-                <RolePlaceholderPage
-                  title="Admin Dashboard"
-                  description="Only the seeded admin account can view this page."
-                  nextPhaseNote="Pending host verification arrives in Phase 3."
-                />
+                <AdminVerificationPage />
               </ProtectedRoute>
             }
           />

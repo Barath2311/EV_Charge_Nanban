@@ -477,3 +477,86 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.summary-card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 6px 18px rgba(16, 42, 67, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.summary-num {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.filter-tabs {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.tab-btn {
+  background: #e6edf3;
+  color: #334e68;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.88rem;
+}
+
+.tab-btn:hover {
+  background: #d9e2ec;
+}
+
+.tab-active,
+.tab-active:hover {
+  background: #0b6e4f;
+  color: #ffffff;
+}
+
+.listing-subrow {
+  margin-top: 0.35rem;
+  font-weight: 500;
+  color: #486581;
+}
+
+.listing-notes {
+  margin: 0.55rem 0 0;
+  font-size: 0.86rem;
+  color: #486581;
+}
+
+.map-ext-link {
+  color: #0b6e4f;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.map-ext-link:hover {
+  text-decoration: underline;
+}
+
+.btn-danger {
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+.btn-danger:hover {
+  background: #991b1b;
+}
+
+.reject-box {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed #cbd5e1;
+}
