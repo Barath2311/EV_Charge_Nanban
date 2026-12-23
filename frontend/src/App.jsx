@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MapSearchPage from './pages/MapSearchPage.jsx';
+import RangeCheckPage from './pages/RangeCheckPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/map" element={<MapSearchPage />} />
+          <Route path="/range" element={<RangeCheckPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 

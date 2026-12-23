@@ -26,6 +26,15 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<AdminSeedOptions>(builder.Configuration.GetSection(AdminSeedOptions.SectionName));
+builder.Services.Configure<OsrmOptions>(builder.Configuration.GetSection(OsrmOptions.SectionName));
+
+var osrmOptions = builder.Configuration.GetSection(OsrmOptions.SectionName).Get<OsrmOptions>() ?? new OsrmOptions();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<IRoutingService, OsrmClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(osrmOptions.TimeoutSeconds, 2, 30));
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("ChargeNanban-StudentProject/1.0");
+});
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
     ?? throw new InvalidOperationException("JWT configuration section 'Jwt' is missing.");

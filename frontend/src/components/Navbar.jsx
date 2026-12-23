@@ -19,6 +19,7 @@ export default function Navbar() {
 
         <nav className="nav-links">
           <Link to="/map">Explore Map</Link>
+          <Link to="/range">Range Check</Link>
           <Link to="/">Status</Link>
 
           {user ? (
