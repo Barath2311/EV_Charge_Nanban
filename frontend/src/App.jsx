@@ -6,8 +6,8 @@ import AdminVerificationPage from './pages/AdminVerificationPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import MapSearchPage from './pages/MapSearchPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
-import RolePlaceholderPage from './pages/RolePlaceholderPage.jsx';
 
 export default function App() {
   return (
@@ -16,6 +16,7 @@ export default function App() {
         <Navbar />
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/map" element={<MapSearchPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
@@ -23,11 +24,7 @@ export default function App() {
             path="/driver"
             element={
               <ProtectedRoute allowedRoles={['driver']}>
-                <RolePlaceholderPage
-                  title="Driver Dashboard"
-                  description="Only authenticated drivers can view this page."
-                  nextPhaseNote="Map search, range check, host ranking, and bookings arrive in Phases 4–7."
-                />
+                <MapSearchPage />
               </ProtectedRoute>
             }
           />

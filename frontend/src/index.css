@@ -560,3 +560,129 @@ button:disabled {
   padding-top: 0.9rem;
   border-top: 1px dashed #cbd5e1;
 }
+
+.filter-bar {
+  margin-bottom: 1.25rem;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.75rem;
+}
+
+.filter-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334e68;
+}
+
+.filter-grid input,
+.filter-grid select {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #bcccdc;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  background: #ffffff;
+}
+
+.filter-actions {
+  margin-top: 0.95rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.search-layout {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.map-panel {
+  padding: 1rem;
+}
+
+.leaflet-search-map {
+  height: 460px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #bcccdc;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.cn-center-pin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #102a43;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.cn-host-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.map-legend {
+  margin-top: 0.7rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  font-size: 0.82rem;
+  color: #486581;
+}
+
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dot-dashed {
+  outline: 1.5px dashed #0b6e4f;
+  outline-offset: 2px;
+}
+
+.results-panel {
+  max-height: 540px;
+  overflow-y: auto;
+}
+
+.clickable-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.clickable-card:hover {
+  border-color: #0b6e4f;
+}
+
+.card-selected {
+  border-color: #0b6e4f;
+  box-shadow: 0 0 0 2px #0b6e4f28;
+}
+
+@media (max-width: 860px) {
+  .search-layout {
+    grid-template-columns: 1fr;
+  }
+}

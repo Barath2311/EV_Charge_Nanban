@@ -18,6 +18,7 @@ export default function Navbar() {
         </Link>
 
         <nav className="nav-links">
+          <Link to="/map">Explore Map</Link>
           <Link to="/">Status</Link>
 
           {user ? (
