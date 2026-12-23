@@ -1,0 +1,29 @@
+{
+  "model_version": "rf-simulated-v1",
+  "algorithm": "RandomForestRegressor",
+  "data_source": "SIMULATED_SYNTHETIC",
+  "warning": "All metrics below were measured on a holdout split of SIMULATED synthetic data. They do NOT represent real-world EV driving accuracy.",
+  "feature_columns": [
+    "distance_km",
+    "base_efficiency_km_per_kwh",
+    "avg_speed_kmh",
+    "elevation_gain_m",
+    "ambient_temp_c",
+    "ac_on",
+    "extra_payload_kg"
+  ],
+  "num_rows_total": 2500,
+  "num_rows_train": 2000,
+  "num_rows_test": 500,
+  "baseline_linear_regression": {
+    "mae_kwh": 3.592,
+    "rmse_kwh": 4.627,
+    "r2_on_simulated_holdout": 0.9409
+  },
+  "random_forest": {
+    "mae_kwh": 2.11,
+    "rmse_kwh": 2.903,
+    "r2_on_simulated_holdout": 0.9767
+  },
+  "trained_at_utc": "2026-12-23T06:51:43.560191+00:00"
+}

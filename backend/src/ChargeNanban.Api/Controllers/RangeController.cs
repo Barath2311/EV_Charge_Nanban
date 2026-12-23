@@ -13,9 +13,48 @@ namespace ChargeNanban.Api.Controllers;
 [Route("api/range")]
 public class RangeController(
     AppDbContext dbContext,
-    IRoutingService routingService) : ControllerBase
+    IRoutingService routingService,
+    IMlRangeClient? mlRangeClient = null) : ControllerBase
 {
     private const int MaxOsrmShortlist = 8;
+
+    [HttpPost("compare-ml")]
+    public async Task<IActionResult> CompareWithMl(
+        [FromBody] MlCompareRequest request,
+        CancellationToken cancellationToken)
+    {
+        var ruleBased = RangeCalculator.Calculate(new RangeCalculationInput(
+            BatteryCapacityKwh: request.BatteryCapacityKwh,
+            CurrentPercent: request.CurrentPercent,
+            EfficiencyKmPerKwh: request.EfficiencyKmPerKwh,
+            DistanceKm: request.DistanceKm));
+
+        MlPredictResponsePayload? prediction = null;
+        if (mlRangeClient is not null)
+        {
+            prediction = await mlRangeClient.PredictAsync(
+                new MlPredictRequestPayload(
+                    DistanceKm: request.DistanceKm,
+                    BaseEfficiencyKmPerKwh: request.EfficiencyKmPerKwh,
+                    AvgSpeedKmh: request.AvgSpeedKmh,
+                    ElevationGainM: request.ElevationGainM,
+                    AmbientTempC: request.AmbientTempC,
+                    AcOn: request.AcOn,
+                    ExtraPayloadKg: request.ExtraPayloadKg,
+                    BatteryCapacityKwh: request.BatteryCapacityKwh),
+                cancellationToken);
+        }
+
+        var message = prediction is null
+            ? "Optional ML service (FastAPI on :8000) is not running — showing rule-based calculation only."
+            : "Side-by-side comparison ready. ML estimate uses a model trained ONLY on SIMULATED synthetic data.";
+
+        return Ok(new MlCompareResponse(
+            MlAvailable: prediction is not null,
+            Message: message,
+            RuleBased: ruleBased,
+            MlPrediction: prediction));
+    }
 
     [HttpPost("check")]
     public async Task<IActionResult> CheckRange(

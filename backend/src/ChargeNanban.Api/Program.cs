@@ -28,6 +28,14 @@ builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptio
 builder.Services.Configure<AdminSeedOptions>(builder.Configuration.GetSection(AdminSeedOptions.SectionName));
 builder.Services.Configure<OsrmOptions>(builder.Configuration.GetSection(OsrmOptions.SectionName));
 builder.Services.Configure<OtpOptions>(builder.Configuration.GetSection(OtpOptions.SectionName));
+builder.Services.Configure<MlServiceOptions>(builder.Configuration.GetSection(MlServiceOptions.SectionName));
+
+var mlOptions = builder.Configuration.GetSection(MlServiceOptions.SectionName).Get<MlServiceOptions>() ?? new MlServiceOptions();
+builder.Services.AddHttpClient<IMlRangeClient, MlRangeClient>(client =>
+{
+    client.BaseAddress = new Uri(mlOptions.BaseUrl.TrimEnd('/'));
+    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(mlOptions.TimeoutSeconds, 1, 15));
+});
 
 var otpOptions = builder.Configuration.GetSection(OtpOptions.SectionName).Get<OtpOptions>()
     ?? throw new InvalidOperationException("OTP configuration section 'Otp' is missing.");

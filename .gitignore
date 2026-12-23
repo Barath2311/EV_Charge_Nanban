@@ -26,6 +26,8 @@ yarn-error.log*
 # Python (later ML phase)
 ml-service/.venv/
 ml-service/__pycache__/
+ml-service/artifacts/*.joblib
+ml-service/data/*.csv
 *.pyc
 
 # IDE / OS

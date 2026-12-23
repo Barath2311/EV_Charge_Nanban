@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiFetch } from '../api/client.js';
 import BookingModal from '../components/BookingModal.jsx';
+import MlComparePanel from '../components/MlComparePanel.jsx';
 import RouteMap from '../components/RouteMap.jsx';
 
 const DEFAULT_ORIGIN = { lat: 13.0827, lon: 80.2707 }; // Chennai
@@ -330,6 +331,15 @@ export default function RangeCheckPage() {
             </div>
           )}
         </section>
+      )}
+
+      {result && route?.distanceKm > 0 && (
+        <MlComparePanel
+          batteryCapacityKwh={batteryCapacityKwh}
+          currentPercent={currentPercent}
+          efficiencyKmPerKwh={efficiencyKmPerKwh}
+          distanceKm={route.distanceKm}
+        />
       )}
 
       {bookingHost && (

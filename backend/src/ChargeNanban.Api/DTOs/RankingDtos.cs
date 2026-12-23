@@ -52,3 +52,20 @@ public record RankHostsResponse(
     int UnreachableCount,
     string Message,
     IReadOnlyList<RankedHostResponse> RankedHosts);
+
+public record MlCompareRequest(
+    [Range(1, 300)] double BatteryCapacityKwh,
+    [Range(0, 100)] double CurrentPercent,
+    [Range(0.5, 30)] double EfficiencyKmPerKwh,
+    [Range(1, 1000)] double DistanceKm,
+    [Range(10, 160)] double AvgSpeedKmh = 65,
+    [Range(0, 5000)] double ElevationGainM = 0,
+    [Range(-20, 55)] double AmbientTempC = 30,
+    bool AcOn = true,
+    [Range(0, 1000)] double ExtraPayloadKg = 100);
+
+public record MlCompareResponse(
+    bool MlAvailable,
+    string Message,
+    RangeCalculationResult RuleBased,
+    MlPredictResponsePayload? MlPrediction);
