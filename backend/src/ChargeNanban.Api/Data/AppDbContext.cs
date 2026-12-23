@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<HostListing> HostListings => Set<HostListing>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<ChargingSession> ChargingSessions => Set<ChargingSession>();
+    public DbSet<Rating> Ratings => Set<Rating>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -441,6 +442,69 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(s => s.BookingId)
                 .IsUnique()
                 .HasDatabaseName("ix_charging_sessions_booking_unique");
+        });
+
+        modelBuilder.Entity<Rating>(entity =>
+        {
+            entity.ToTable("ratings", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_ratings_score",
+                    "score BETWEEN 1 AND 5");
+            });
+
+            entity.HasKey(r => r.Id);
+
+            entity.Property(r => r.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(r => r.BookingId)
+                .HasColumnName("booking_id")
+                .IsRequired();
+
+            entity.Property(r => r.DriverId)
+                .HasColumnName("driver_id")
+                .IsRequired();
+
+            entity.Property(r => r.HostListingId)
+                .HasColumnName("host_listing_id")
+                .IsRequired();
+
+            entity.Property(r => r.Score)
+                .HasColumnName("score")
+                .IsRequired();
+
+            entity.Property(r => r.Comment)
+                .HasColumnName("comment")
+                .HasMaxLength(1000);
+
+            entity.Property(r => r.CreatedAt)
+                .HasColumnName("created_at")
+                .HasDefaultValueSql("now()")
+                .IsRequired();
+
+            entity.HasOne(r => r.Booking)
+                .WithOne()
+                .HasForeignKey<Rating>(r => r.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Driver)
+                .WithMany()
+                .HasForeignKey(r => r.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.HostListing)
+                .WithMany()
+                .HasForeignKey(r => r.HostListingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(r => r.BookingId)
+                .IsUnique()
+                .HasDatabaseName("ix_ratings_booking_unique");
+
+            entity.HasIndex(r => new { r.HostListingId, r.CreatedAt })
+                .HasDatabaseName("ix_ratings_host_created");
         });
     }
 }

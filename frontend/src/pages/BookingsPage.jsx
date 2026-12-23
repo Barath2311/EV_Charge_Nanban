@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import RatingPanel from '../components/RatingPanel.jsx';
 import SessionPanel from '../components/SessionPanel.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -127,6 +128,7 @@ export default function BookingsPage() {
               )}
 
               <SessionPanel booking={b} isDriver={isDriver} onChanged={loadBookings} />
+              <RatingPanel booking={b} isDriver={isDriver} />
             </article>
           ))}
         </div>

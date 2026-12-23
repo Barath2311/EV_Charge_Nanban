@@ -400,6 +400,58 @@ namespace ChargeNanban.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ChargeNanban.Api.Entities.Rating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("driver_id");
+
+                    b.Property<Guid>("HostListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("host_listing_id");
+
+                    b.Property<short>("Score")
+                        .HasColumnType("smallint")
+                        .HasColumnName("score");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ratings_booking_unique");
+
+                    b.HasIndex("DriverId");
+
+                    b.HasIndex("HostListingId", "CreatedAt")
+                        .HasDatabaseName("ix_ratings_host_created");
+
+                    b.ToTable("ratings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ratings_score", "score BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("ChargeNanban.Api.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -501,6 +553,33 @@ namespace ChargeNanban.Api.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("VerifiedByUser");
+                });
+
+            modelBuilder.Entity("ChargeNanban.Api.Entities.Rating", b =>
+                {
+                    b.HasOne("ChargeNanban.Api.Entities.Booking", "Booking")
+                        .WithOne()
+                        .HasForeignKey("ChargeNanban.Api.Entities.Rating", "BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChargeNanban.Api.Entities.User", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChargeNanban.Api.Entities.HostListing", "HostListing")
+                        .WithMany()
+                        .HasForeignKey("HostListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("HostListing");
                 });
 #pragma warning restore 612, 618
         }
