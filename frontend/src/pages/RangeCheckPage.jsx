@@ -13,7 +13,8 @@ export default function RangeCheckPage() {
   const [batteryCapacityKwh, setBatteryCapacityKwh] = useState('40');
   const [currentPercent, setCurrentPercent] = useState('50');
   const [efficiencyKmPerKwh, setEfficiencyKmPerKwh] = useState('6.5');
-  const [chargerKw, setChargerKw] = useState('7.4');
+  const [plugType, setPlugType] = useState('');
+  const [openNowOnly, setOpenNowOnly] = useState(false);
 
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -32,7 +33,7 @@ export default function RangeCheckPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await apiFetch('/api/range/check', {
+      const data = await apiFetch('/api/range/rank-hosts', {
         method: 'POST',
         body: JSON.stringify({
           batteryCapacityKwh: Number(batteryCapacityKwh),
@@ -42,7 +43,8 @@ export default function RangeCheckPage() {
           originLon: origin.lon,
           destLat: destination.lat,
           destLon: destination.lon,
-          chargerKw: chargerKw ? Number(chargerKw) : null,
+          plugType: plugType || null,
+          openNowOnly,
         }),
       });
       setResult(data);
@@ -53,17 +55,19 @@ export default function RangeCheckPage() {
     }
   }
 
-  const calc = result?.calculation;
-  const route = result?.route;
+  const calc = result?.directCalculation;
+  const route = result?.directRoute;
+  const rankedHosts = result?.rankedHosts || [];
 
   return (
     <main className="page-wide">
       <div className="dashboard-header">
-        <span className="badge">Range Check • Phase 5</span>
-        <h1>Can I Reach My Destination?</h1>
+        <span className="badge">Range Check &amp; Host Ranking • Phase 6</span>
+        <h1>Check Range &amp; Find Reachable Hosts</h1>
         <p className="subtitle">
-          Uses OSRM road routing (with automatic Haversine fallback if OSRM is unreachable) and
-          keeps a <strong>10% battery reserve</strong>.
+          Only hosts within your <strong>reachable range</strong> (keeping a 10% battery reserve)
+          are shown. Each host includes its route detour in <code>needed_kWh</code> and a
+          transparent normalized score breakdown.
         </p>
       </div>
 
@@ -92,6 +96,7 @@ export default function RangeCheckPage() {
             origin={origin}
             destination={destination}
             route={route}
+            rankedHosts={rankedHosts}
             pickMode={pickMode}
             onPick={handleMapPick}
           />
@@ -149,20 +154,30 @@ export default function RangeCheckPage() {
               </label>
 
               <label>
-                <span>Charger speed (kW)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  max="500"
-                  value={chargerKw}
-                  onChange={(e) => setChargerKw(e.target.value)}
-                />
+                <span>Plug type filter</span>
+                <select value={plugType} onChange={(e) => setPlugType(e.target.value)}>
+                  <option value="">Any plug</option>
+                  <option value="type2">Type 2</option>
+                  <option value="ccs2">CCS2</option>
+                  <option value="bharat_ac001">Bharat AC-001</option>
+                  <option value="bharat_dc001">Bharat DC-001</option>
+                  <option value="gb_t">GB/T</option>
+                  <option value="wall_15a">15A Wall</option>
+                </select>
               </label>
             </div>
 
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={openNowOnly}
+                onChange={(e) => setOpenNowOnly(e.target.checked)}
+              />
+              <span>Only show hosts open right now</span>
+            </label>
+
             <button type="submit" disabled={loading}>
-              {loading ? 'Calculating route & range...' : 'Check Range'}
+              {loading ? 'Routing & ranking reachable hosts...' : 'Check Range & Rank Hosts'}
             </button>
           </form>
 
@@ -180,7 +195,7 @@ export default function RangeCheckPage() {
                   <strong>You can reach the destination with at least 10% reserve!</strong>
                 ) : (
                   <strong>
-                    Shortfall: {calc.shortfallKwh} kWh needed before reaching destination.
+                    Direct shortfall: {calc.shortfallKwh} kWh needed before reaching destination.
                   </strong>
                 )}
               </div>
@@ -195,52 +210,130 @@ export default function RangeCheckPage() {
 
               <div className="status-box">
                 <div className="status-row">
-                  <span className="label">Route distance ({route.source})</span>
+                  <span className="label">Direct route ({route.source})</span>
                   <span className="value">{route.distanceKm} km</span>
                 </div>
-                {!route.isFallback && (
-                  <div className="status-row">
-                    <span className="label">Estimated drive time</span>
-                    <span className="value">{route.durationMinutes} min</span>
-                  </div>
-                )}
                 <div className="status-row">
-                  <span className="label">Available energy</span>
-                  <span className="value">{calc.availableKwh} kWh</span>
+                  <span className="label">Reachable now (after 10% reserve)</span>
+                  <span className="value">{result.reachableKm} km</span>
                 </div>
                 <div className="status-row">
-                  <span className="label">10% reserve</span>
-                  <span className="value">{calc.reserveKwh} kWh</span>
-                </div>
-                <div className="status-row">
-                  <span className="label">Reachable now (after reserve)</span>
-                  <span className="value">{calc.reachableKm} km</span>
-                </div>
-                <div className="status-row">
-                  <span className="label">Needed energy (incl. reserve)</span>
-                  <span className="value">{calc.neededKwh} kWh</span>
-                </div>
-                <div className="status-row">
-                  <span className="label">Shortfall</span>
-                  <span className={`value ${calc.shortfallKwh > 0 ? 'error' : 'ok'}`}>
-                    {calc.shortfallKwh} kWh
+                  <span className="label">Available / Reserve</span>
+                  <span className="value">
+                    {calc.availableKwh} / {calc.reserveKwh} kWh
                   </span>
                 </div>
-                {calc.estimatedChargingMinutes != null && calc.shortfallKwh > 0 && (
-                  <div className="status-row">
-                    <span className="label">Est. charging time ({calc.chargerKw} kW)</span>
-                    <span className="value">
-                      {calc.estimatedChargingMinutes} min ({calc.estimatedChargingHours} hr)
-                    </span>
-                  </div>
-                )}
+                <div className="status-row">
+                  <span className="label">Needed energy (direct)</span>
+                  <span className="value">{calc.neededKwh} kWh</span>
+                </div>
               </div>
-
-              <p className="coords-hint">{calc.chargingTimeNote}</p>
             </div>
           )}
         </section>
       </div>
+
+      {result && (
+        <section className="card-wide" style={{ marginTop: '1.25rem' }}>
+          <div className="listing-top">
+            <div>
+              <h2>Recommended Reachable Hosts ({rankedHosts.length})</h2>
+              <p className="subtitle" style={{ marginBottom: '0.75rem' }}>
+                {result.message}{' '}
+                {result.unreachableCount > 0 && (
+                  <span>
+                    ({result.unreachableCount} host{result.unreachableCount === 1 ? '' : 's'} hidden
+                    as unreachable or filtered out.)
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {rankedHosts.length === 0 ? (
+            <div className="alert-warn">
+              <strong>No reachable host found.</strong> You can currently drive up to{' '}
+              <strong>{result.reachableKm} km</strong> while keeping your 10% reserve.
+            </div>
+          ) : (
+            <div className="listing-stack">
+              {rankedHosts.map((host) => (
+                <article key={host.hostId} className="listing-card">
+                  <div className="listing-top">
+                    <div className="ranked-title">
+                      <span className="rank-badge">#{host.rank}</span>
+                      <div>
+                        <h3>{host.title}</h3>
+                        <p className="listing-meta">
+                          {host.hostType} • {host.chargerKw} kW • {host.plugType} •{' '}
+                          {host.distanceFromOriginKm} km from origin
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pill-group">
+                      <span className="score-pill">
+                        Score {host.scoreBreakdown.totalScore} / 100
+                      </span>
+                      <span
+                        className={`status-pill ${host.isAvailable ? 'status-active' : 'status-paused'}`}
+                      >
+                        {host.isAvailable ? 'open' : 'closed'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="listing-address">{host.displayAddress}</p>
+
+                  <div className="listing-details">
+                    <span>Detour: +{host.detourKm} km ({host.routeSource})</span>
+                    <span>₹{Number(host.pricePerKwh).toFixed(2)} / kWh</span>
+                    <span>
+                      {host.ratingCount > 0
+                        ? `★ ${Number(host.avgRating).toFixed(1)} (${host.ratingCount})`
+                        : 'New host (neutral prior)'}
+                    </span>
+                  </div>
+
+                  <div className="listing-details listing-subrow">
+                    <span>
+                      Needed incl. detour: <strong>{host.neededKwhWithDetour} kWh</strong> •
+                      Shortfall: <strong>{host.shortfallKwhWithDetour} kWh</strong>
+                    </span>
+                    <span>
+                      Est. charge: <strong>{host.estimatedChargingMinutes} min</strong> • Est. cost:{' '}
+                      <strong>₹{Number(host.estimatedChargingCostInr).toFixed(2)}</strong>
+                    </span>
+                  </div>
+
+                  <div className="score-grid">
+                    <ScoreBar label="Detour (30%)" value={host.scoreBreakdown.detourScore} />
+                    <ScoreBar label="Speed (25%)" value={host.scoreBreakdown.speedScore} />
+                    <ScoreBar label="Price (20%)" value={host.scoreBreakdown.priceScore} />
+                    <ScoreBar label="Rating (15%)" value={host.scoreBreakdown.ratingScore} />
+                    <ScoreBar label="Open (10%)" value={host.scoreBreakdown.availabilityScore} />
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </main>
+  );
+}
+
+function ScoreBar({ label, value }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  return (
+    <div className="score-bar-item">
+      <div className="score-bar-label">
+        <span>{label}</span>
+        <strong>{pct}%</strong>
+      </div>
+      <div className="score-bar-track">
+        <div className="score-bar-fill" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }

@@ -11,7 +11,23 @@ function createMarkerIcon(label, bg) {
   });
 }
 
-export default function RouteMap({ origin, destination, route, pickMode, onPick }) {
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+export default function RouteMap({
+  origin,
+  destination,
+  route,
+  rankedHosts = [],
+  pickMode,
+  onPick,
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -88,7 +104,20 @@ export default function RouteMap({ origin, destination, route, pickMode, onPick 
     L.marker([destination.lat, destination.lon], { icon: createMarkerIcon('B', '#b91c1c') })
       .bindPopup('<strong>Destination (B)</strong>')
       .addTo(layer);
-  }, [origin, destination, route]);
+
+    for (const host of rankedHosts) {
+      L.marker([host.latitude, host.longitude], {
+        icon: createMarkerIcon(String(host.rank), '#0369a1'),
+      })
+        .bindPopup(`
+          <strong>#${escapeHtml(host.rank)} ${escapeHtml(host.title)}</strong><br/>
+          Score: <strong>${escapeHtml(host.scoreBreakdown?.totalScore)}/100</strong><br/>
+          Detour: +${escapeHtml(host.detourKm)} km • ${escapeHtml(host.chargerKw)} kW • ₹${Number(host.pricePerKwh).toFixed(2)}/kWh
+          ${host.isApproximateLocation ? '<br/><em style="color:#0b6e4f;">Approx. home-host pin</em>' : ''}
+        `)
+        .addTo(layer);
+    }
+  }, [origin, destination, route, rankedHosts]);
 
   return <div ref={containerRef} className="leaflet-search-map" />;
 }
