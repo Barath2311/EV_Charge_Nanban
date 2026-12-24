@@ -128,6 +128,7 @@ export default function SessionPanel({ booking, isDriver, onChanged }) {
       const data = await apiFetch(`/api/sessions/${booking.id}/pay-mock`, { method: 'POST' });
       setSession(data);
       setNotice(`MOCK payment recorded (${data.paymentReference}). No real money was charged.`);
+      onChanged?.();
     } catch (err) {
       setError(err.message || 'MOCK payment failed.');
     } finally {

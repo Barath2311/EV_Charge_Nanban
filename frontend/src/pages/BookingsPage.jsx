@@ -25,6 +25,7 @@ export default function BookingsPage() {
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [confirmCancelId, setConfirmCancelId] = useState(null);
+  const [paymentStatusByBooking, setPaymentStatusByBooking] = useState({});
   const [activeTab, setActiveTab] = useState('upcoming'); // 'upcoming' | 'past'
 
   const isDriver = user?.role === 'driver';
@@ -36,6 +37,24 @@ export default function BookingsPage() {
     try {
       const data = await apiFetch(endpoint);
       setBookings(data);
+
+      // Check payment status for completed bookings so unpaid ones stay visible in Upcoming.
+      const completed = data.filter((b) => b.status === 'completed');
+      if (completed.length > 0) {
+        const entries = await Promise.all(
+          completed.map(async (b) => {
+            try {
+              const session = await apiFetch(`/api/sessions/by-booking/${b.id}`);
+              return [b.id, session?.paymentStatus || 'pending'];
+            } catch {
+              return [b.id, 'pending'];
+            }
+          })
+        );
+        setPaymentStatusByBooking(Object.fromEntries(entries));
+      } else {
+        setPaymentStatusByBooking({});
+      }
     } catch (err) {
       setError(err.message || 'Could not load bookings.');
     } finally {
@@ -63,8 +82,19 @@ export default function BookingsPage() {
     }
   }
 
-  const upcomingBookings = bookings.filter((b) => UPCOMING_STATUSES.has(b.status));
-  const pastBookings = bookings.filter((b) => !UPCOMING_STATUSES.has(b.status));
+  function isPaymentDue(booking) {
+    return (
+      booking.status === 'completed' &&
+      paymentStatusByBooking[booking.id] !== 'paid_mock'
+    );
+  }
+
+  const upcomingBookings = bookings.filter(
+    (b) => UPCOMING_STATUSES.has(b.status) || isPaymentDue(b)
+  );
+  const pastBookings = bookings.filter(
+    (b) => !UPCOMING_STATUSES.has(b.status) && !isPaymentDue(b)
+  );
   const visibleBookings = activeTab === 'upcoming' ? upcomingBookings : pastBookings;
 
   return (
@@ -136,7 +166,13 @@ export default function BookingsPage() {
                         {!isDriver && ` • Driver: ${b.driverName}`}
                       </p>
                     </div>
-                    <span className={`status-pill booking-${b.status}`}>{b.status}</span>
+                    <span
+                      className={`status-pill ${
+                        isPaymentDue(b) ? 'booking-payment-due' : `booking-${b.status}`
+                      }`}
+                    >
+                      {isPaymentDue(b) ? 'Payment due' : b.status}
+                    </span>
                   </div>
 
                   <p className="listing-address">

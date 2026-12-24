@@ -1067,6 +1067,12 @@ button:disabled {
   color: var(--purple);
 }
 
+.booking-payment-due {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
 .booking-cancelled,
 .booking-expired {
   background: var(--neutral-soft);
