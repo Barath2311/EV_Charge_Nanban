@@ -5,12 +5,17 @@ import { COIMBATORE_COORDS } from '../utils/location.js';
 
 const DEFAULT_CENTER = [COIMBATORE_COORDS.lat, COIMBATORE_COORDS.lon]; // Coimbatore
 
+const CHARGER_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">' +
+  '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>' +
+  '</svg>';
+
 function createPinIcon() {
   return L.divIcon({
     className: 'cn-map-pin-wrapper',
-    html: '<div class="cn-map-pin"></div>',
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
+    html: `<div class="cn-map-pin">${CHARGER_ICON_SVG}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
   });
 }
 

@@ -11,6 +11,11 @@ const HOST_PIN_CLASSES = {
   home: 'cn-host-pin-home',
 };
 
+const CHARGER_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">' +
+  '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>' +
+  '</svg>';
+
 function createCenterIcon() {
   return L.divIcon({
     className: 'cn-map-pin-wrapper',
@@ -20,14 +25,18 @@ function createCenterIcon() {
   });
 }
 
-function createHostIcon(hostType, isApproximate) {
+function createHostIcon(hostType, pricePerKwh, isApproximate, isSelected) {
   const typeClass = HOST_PIN_CLASSES[hostType] || 'cn-host-pin-home';
   const approxClass = isApproximate ? ' cn-host-pin-approx' : '';
+  const selectedClass = isSelected ? ' cn-host-pin-selected' : '';
+  const priceText = `₹${Math.round(Number(pricePerKwh) || 0)}`;
+
   return L.divIcon({
     className: 'cn-map-pin-wrapper',
-    html: `<div class="cn-host-pin ${typeClass}${approxClass}"></div>`,
-    iconSize: [20, 20],
-    iconAnchor: [10, 10],
+    html: `<div class="cn-host-badge ${typeClass}${approxClass}${selectedClass}">${CHARGER_ICON_SVG}<span>${priceText}</span></div>`,
+    iconSize: [54, 24],
+    iconAnchor: [27, 12],
+    popupAnchor: [0, -14],
   });
 }
 
@@ -40,15 +49,27 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
-export default function SearchMap({ center, radiusKm, hosts, onCenterChange, selectedHostId }) {
+export default function SearchMap({
+  center,
+  radiusKm,
+  hosts,
+  onCenterChange,
+  selectedHostId,
+  onSelectHost,
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const overlaysRef = useRef(null);
   const onCenterChangeRef = useRef(onCenterChange);
+  const onSelectHostRef = useRef(onSelectHost);
 
   useEffect(() => {
     onCenterChangeRef.current = onCenterChange;
   }, [onCenterChange]);
+
+  useEffect(() => {
+    onSelectHostRef.current = onSelectHost;
+  }, [onSelectHost]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) {
@@ -104,10 +125,13 @@ export default function SearchMap({ center, radiusKm, hosts, onCenterChange, sel
       .bindPopup('<strong>Search center</strong><br/>Click anywhere on the map to move.')
       .addTo(overlays);
 
-    // Draw verified host markers.
+    // Draw verified host markers with charger icon and price pill.
     for (const host of hosts) {
+      const isSelected = Boolean(selectedHostId && selectedHostId === host.id);
+
       const marker = L.marker([host.latitude, host.longitude], {
-        icon: createHostIcon(host.hostType, host.isApproximateLocation),
+        icon: createHostIcon(host.hostType, host.pricePerKwh, host.isApproximateLocation, isSelected),
+        zIndexOffset: isSelected ? 600 : 100,
       });
 
       const privacyNote = host.isApproximateLocation
@@ -127,6 +151,10 @@ export default function SearchMap({ center, radiusKm, hosts, onCenterChange, sel
         </div>
       `);
 
+      marker.on('click', () => {
+        onSelectHostRef.current?.(host.id);
+      });
+
       marker.addTo(overlays);
 
       if (host.isApproximateLocation) {
@@ -139,7 +167,7 @@ export default function SearchMap({ center, radiusKm, hosts, onCenterChange, sel
         }).addTo(overlays);
       }
 
-      if (selectedHostId && selectedHostId === host.id) {
+      if (isSelected) {
         marker.openPopup();
         mapRef.current.panTo([host.latitude, host.longitude]);
       }

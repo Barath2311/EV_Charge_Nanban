@@ -38,13 +38,15 @@ export default function RangeCheckPage() {
   const [bookingHost, setBookingHost] = useState(null);
   const [pendingDraft, setPendingDraft] = useState(null);
   const [expandedWhyId, setExpandedWhyId] = useState(null);
+  const [selectedHostId, setSelectedHostId] = useState(null);
   const restoredPendingRef = useRef(false);
+  const userPickedOriginRef = useRef(false);
 
-  // Default origin to user's location once, falling back to Coimbatore.
+  // Default origin to user's location once — only if user hasn't already picked, searched, or clicked.
   useEffect(() => {
     let cancelled = false;
     getUserLocation().then((loc) => {
-      if (!cancelled) {
+      if (!cancelled && !userPickedOriginRef.current) {
         setOrigin({ lat: loc.lat, lon: loc.lon });
       }
     });
@@ -52,6 +54,23 @@ export default function RangeCheckPage() {
       cancelled = true;
     };
   }, []);
+
+  // Clear previous range result whenever any trip, vehicle, or filter input changes.
+  useEffect(() => {
+    setResult(null);
+    setExpandedWhyId(null);
+    setSelectedHostId(null);
+  }, [
+    origin.lat,
+    origin.lon,
+    destination.lat,
+    destination.lon,
+    batteryCapacityKwh,
+    currentPercent,
+    efficiencyKmPerKwh,
+    plugType,
+    openNowOnly,
+  ]);
 
   // Reopen a saved booking draft if redirected through login.
   useEffect(() => {
@@ -68,6 +87,7 @@ export default function RangeCheckPage() {
 
   function handleMapPick(mode, point) {
     if (mode === 'origin') {
+      userPickedOriginRef.current = true;
       setOrigin(point);
       setOriginMatches([]);
     } else {
@@ -77,6 +97,9 @@ export default function RangeCheckPage() {
   }
 
   async function handlePlaceSearch(target) {
+    if (target === 'origin') {
+      userPickedOriginRef.current = true;
+    }
     const query = target === 'origin' ? originQuery : destQuery;
     setPlaceError('');
     setPlaceBusy(target);
@@ -97,6 +120,7 @@ export default function RangeCheckPage() {
 
   function handleSelectPlace(target, place) {
     if (target === 'origin') {
+      userPickedOriginRef.current = true;
       setOrigin({ lat: place.lat, lon: place.lon });
       setOriginQuery(place.label.split(',')[0]);
       setOriginMatches([]);
@@ -108,6 +132,7 @@ export default function RangeCheckPage() {
   }
 
   async function handleUseMyLocationForOrigin() {
+    userPickedOriginRef.current = true;
     setPlaceError('');
     const loc = await getUserLocation();
     setOrigin({ lat: loc.lat, lon: loc.lon });
@@ -193,6 +218,8 @@ export default function RangeCheckPage() {
             destination={destination}
             route={route}
             rankedHosts={rankedHosts}
+            selectedHostId={selectedHostId}
+            onSelectHost={setSelectedHostId}
             pickMode={pickMode}
             onPick={handleMapPick}
           />
@@ -457,7 +484,11 @@ export default function RangeCheckPage() {
           ) : (
             <div className="listing-stack">
               {rankedHosts.map((host) => (
-                <article key={host.hostId} className="listing-card">
+                <article
+                  key={host.hostId}
+                  className={`listing-card clickable-card ${selectedHostId === host.hostId ? 'card-selected' : ''}`}
+                  onClick={() => setSelectedHostId(host.hostId)}
+                >
                   <div className="listing-top">
                     <div className="ranked-title">
                       <span className="rank-badge">#{host.rank}</span>

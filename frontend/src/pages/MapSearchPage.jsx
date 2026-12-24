@@ -45,6 +45,7 @@ export default function MapSearchPage() {
     typeof window === 'undefined' ? true : window.innerWidth > 600
   );
   const restoredPendingRef = useRef(false);
+  const userMovedCenterRef = useRef(false);
 
   const activeFilterCount = [
     appliedFilters.hostType,
@@ -81,11 +82,11 @@ export default function MapSearchPage() {
     }
   }
 
-  // Default map to user's location once, falling back to Coimbatore.
+  // Default map to user's location once — only if the user hasn't already picked or clicked a center.
   useEffect(() => {
     let cancelled = false;
     getUserLocation().then((loc) => {
-      if (cancelled) return;
+      if (cancelled || userMovedCenterRef.current) return;
       setCenter({ lat: loc.lat, lon: loc.lon });
       setCenterReady(true);
       if (!loc.fromGeolocation) {
@@ -96,6 +97,13 @@ export default function MapSearchPage() {
       cancelled = true;
     };
   }, []);
+
+  function handleUserCenterChange(nextCenter) {
+    userMovedCenterRef.current = true;
+    setCenter(nextCenter);
+    setCenterReady(true);
+    setGeoMessage('');
+  }
 
   // Re-run whenever the map center or applied filters change.
   useEffect(() => {
@@ -131,9 +139,11 @@ export default function MapSearchPage() {
   }
 
   async function handleUseMyLocation() {
+    userMovedCenterRef.current = true;
     setGeoMessage('');
     const loc = await getUserLocation();
     setCenter({ lat: loc.lat, lon: loc.lon });
+    setCenterReady(true);
     if (!loc.fromGeolocation) {
       setGeoMessage('Location unavailable. Click directly on the map to choose a center.');
     }
@@ -278,8 +288,9 @@ export default function MapSearchPage() {
             center={center}
             radiusKm={Number(appliedFilters.radiusKm) || 25}
             hosts={hosts}
-            onCenterChange={setCenter}
+            onCenterChange={handleUserCenterChange}
             selectedHostId={selectedHostId}
+            onSelectHost={setSelectedHostId}
           />
           <div className="map-legend">
             <span><i className="dot dot-hotel" /> Hotel</span>

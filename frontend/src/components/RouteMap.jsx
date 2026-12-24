@@ -4,12 +4,39 @@ import 'leaflet/dist/leaflet.css';
 import { getPlugTypeLabel } from '../utils/labels.js';
 import { getCssVar } from '../utils/theme.js';
 
+const CHARGER_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">' +
+  '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>' +
+  '</svg>';
+
+const HOST_PIN_CLASSES = {
+  hotel: 'cn-host-pin-hotel',
+  restaurant: 'cn-host-pin-restaurant',
+  market: 'cn-host-pin-market',
+  home: 'cn-host-pin-home',
+};
+
 function createMarkerIcon(label, variantClass) {
   return L.divIcon({
     className: 'cn-map-pin-wrapper',
     html: `<div class="cn-route-pin ${variantClass}">${label}</div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14],
+  });
+}
+
+function createRankedHostIcon(rank, hostType, isApproximate, isSelected) {
+  const typeClass = HOST_PIN_CLASSES[hostType] || 'cn-route-pin-ranked';
+  const approxClass = isApproximate ? ' cn-host-pin-approx' : '';
+  const selectedClass = isSelected ? ' cn-host-pin-selected' : '';
+
+  return L.divIcon({
+    className: 'cn-map-pin-wrapper',
+    html: `<div class="cn-host-badge ${typeClass}${approxClass}${selectedClass}">${CHARGER_ICON_SVG}<span>#${rank}</span></div>`,
+    iconSize: [44, 24],
+    iconAnchor: [22, 12],
+    popupAnchor: [0, -14],
   });
 }
 
@@ -27,6 +54,8 @@ export default function RouteMap({
   destination,
   route,
   rankedHosts = [],
+  selectedHostId = null,
+  onSelectHost,
   pickMode,
   onPick,
 }) {
@@ -35,6 +64,7 @@ export default function RouteMap({
   const layerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
+  const onSelectHostRef = useRef(onSelectHost);
 
   useEffect(() => {
     pickModeRef.current = pickMode;
@@ -43,6 +73,10 @@ export default function RouteMap({
   useEffect(() => {
     onPickRef.current = onPick;
   }, [onPick]);
+
+  useEffect(() => {
+    onSelectHostRef.current = onSelectHost;
+  }, [onSelectHost]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) {
@@ -81,37 +115,66 @@ export default function RouteMap({
 
     const routeOsrmColor = getCssVar('--map-route-osrm');
     const routeFallbackColor = getCssVar('--map-route-fallback');
+    const outlineColor = getCssVar('--map-pin-border');
     const layer = layerRef.current;
     layer.clearLayers();
 
     if (route?.geometry?.length >= 2) {
       const latLngs = route.geometry.map((p) => [p.latitude, p.longitude]);
-      const polyline = L.polyline(latLngs, {
-        color: route.isFallback ? routeFallbackColor : routeOsrmColor,
-        weight: 4,
-        dashArray: route.isFallback ? '8 8' : null,
+
+      // Subtle dark casing makes the thicker accent route pop cleanly on dark tiles.
+      L.polyline(latLngs, {
+        color: outlineColor,
+        weight: 10,
+        opacity: 0.72,
+        lineJoin: 'round',
+        lineCap: 'round',
       }).addTo(layer);
 
-      mapRef.current.fitBounds(polyline.getBounds().pad(0.18));
+      const polyline = L.polyline(latLngs, {
+        color: route.isFallback ? routeFallbackColor : routeOsrmColor,
+        weight: 6,
+        opacity: 0.96,
+        lineJoin: 'round',
+        lineCap: 'round',
+        dashArray: route.isFallback ? '10 10' : null,
+      }).addTo(layer);
+
+      mapRef.current.fitBounds(polyline.getBounds(), {
+        padding: [48, 48],
+        maxZoom: 15,
+      });
     } else {
       const bounds = L.latLngBounds([
         [origin.lat, origin.lon],
         [destination.lat, destination.lon],
       ]);
-      mapRef.current.fitBounds(bounds.pad(0.25));
+      mapRef.current.fitBounds(bounds, {
+        padding: [48, 48],
+        maxZoom: 14,
+      });
     }
 
-    L.marker([origin.lat, origin.lon], { icon: createMarkerIcon('A', 'cn-route-pin-origin') })
+    L.marker([origin.lat, origin.lon], {
+      icon: createMarkerIcon('A', 'cn-route-pin-origin'),
+      zIndexOffset: 200,
+    })
       .bindPopup('<strong>Origin (A)</strong>')
       .addTo(layer);
 
-    L.marker([destination.lat, destination.lon], { icon: createMarkerIcon('B', 'cn-route-pin-dest') })
+    L.marker([destination.lat, destination.lon], {
+      icon: createMarkerIcon('B', 'cn-route-pin-dest'),
+      zIndexOffset: 200,
+    })
       .bindPopup('<strong>Destination (B)</strong>')
       .addTo(layer);
 
     for (const host of rankedHosts) {
-      L.marker([host.latitude, host.longitude], {
-        icon: createMarkerIcon(String(host.rank), 'cn-route-pin-ranked'),
+      const isSelected = Boolean(selectedHostId && selectedHostId === host.hostId);
+
+      const marker = L.marker([host.latitude, host.longitude], {
+        icon: createRankedHostIcon(host.rank, host.hostType, host.isApproximateLocation, isSelected),
+        zIndexOffset: isSelected ? 600 : 300,
       })
         .bindPopup(`
           <div class="cn-popup-body">
@@ -120,10 +183,19 @@ export default function RouteMap({
             Detour: +${escapeHtml(host.detourKm)} km • ${escapeHtml(host.chargerKw)} kW • ${escapeHtml(getPlugTypeLabel(host.plugType))} • ₹${Number(host.pricePerKwh).toFixed(2)}/kWh
             ${host.isApproximateLocation ? '<br/><span class="cn-popup-privacy">Approx. home-host pin</span>' : ''}
           </div>
-        `)
-        .addTo(layer);
+        `);
+
+      marker.on('click', () => {
+        onSelectHostRef.current?.(host.hostId);
+      });
+
+      marker.addTo(layer);
+
+      if (isSelected) {
+        marker.openPopup();
+      }
     }
-  }, [origin, destination, route, rankedHosts]);
+  }, [origin, destination, route, rankedHosts, selectedHostId]);
 
   return <div ref={containerRef} className="leaflet-search-map" />;
 }

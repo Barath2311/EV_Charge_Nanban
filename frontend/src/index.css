@@ -163,7 +163,9 @@ code {
 .page {
   min-height: calc(100vh - 64px);
   display: grid;
-  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
   padding: 2rem 1rem;
 }
 
@@ -473,12 +475,15 @@ button:disabled {
 }
 
 .cn-map-pin {
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: var(--accent);
-  border: 3px solid var(--map-pin-border);
+  color: var(--text-on-accent);
+  border: 2.5px solid var(--map-pin-border);
   box-shadow: var(--shadow-pin);
+  display: grid;
+  place-items: center;
 }
 
 .cn-center-pin {
@@ -490,12 +495,24 @@ button:disabled {
   box-shadow: var(--shadow-pin);
 }
 
-.cn-host-pin {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2.5px solid var(--map-pin-border);
+.cn-host-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.24rem 0.5rem;
+  border-radius: 999px;
+  border: 2px solid var(--map-pin-border);
   box-shadow: var(--shadow-pin);
+  color: var(--text-on-accent);
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cn-host-badge svg {
+  flex-shrink: 0;
 }
 
 .cn-host-pin-hotel {
@@ -519,16 +536,21 @@ button:disabled {
   border-color: var(--text);
 }
 
+.cn-host-pin-selected {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 3px var(--text), var(--shadow-pin);
+}
+
 .cn-route-pin {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   color: var(--text-on-accent);
   font-weight: 800;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   display: grid;
   place-items: center;
-  border: 2px solid var(--map-pin-border);
+  border: 2.5px solid var(--map-pin-border);
   box-shadow: var(--shadow-pin);
 }
 
@@ -545,8 +567,9 @@ button:disabled {
 }
 
 .cn-popup-body {
-  min-width: 190px;
+  min-width: 195px;
   color: var(--text);
+  line-height: 1.45;
 }
 
 .cn-popup-privacy {
@@ -554,14 +577,14 @@ button:disabled {
   font-style: italic;
 }
 
-/* Dark theme overrides for Leaflet controls & popups */
+/* Dark theme overrides for Leaflet tiles, controls & popups */
 .leaflet-container {
   background: var(--surface-subtle);
   font-family: inherit;
 }
 
 .leaflet-tile-pane {
-  filter: brightness(0.86) contrast(1.06);
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
 }
 
 .leaflet-popup-content-wrapper,
@@ -581,14 +604,25 @@ button:disabled {
 }
 
 .leaflet-bar a,
-.leaflet-bar a:hover {
+.leaflet-bar a:visited {
   background: var(--surface);
   color: var(--text);
   border-bottom-color: var(--border);
 }
 
+.leaflet-bar a:hover {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+
+.leaflet-bar a.leaflet-disabled {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
 .leaflet-bar {
   border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .leaflet-control-attribution {
