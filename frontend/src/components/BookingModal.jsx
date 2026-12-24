@@ -5,10 +5,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { getHostTypeLabel, getPlugTypeLabel } from '../utils/labels.js';
 import { clearPendingBooking, savePendingBooking } from '../utils/pendingBooking.js';
 
+const MAX_DURATION_MINUTES = 480; // 8 hours
 const DURATIONS = [
   { minutes: 30, label: '30m' },
   { minutes: 60, label: '1h' },
   { minutes: 120, label: '2h' },
+  { minutes: 240, label: '4h' },
+  { minutes: 480, label: '8h' },
 ];
 
 function pad(n) {
@@ -23,30 +26,107 @@ function toTimeInput(date) {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function parseMinutes(hhmm) {
+  if (!hhmm || !hhmm.includes(':')) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+}
+
+function formatDuration(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
+function computeSuggestedDurationMinutes(kwh, chargerKw) {
+  const energy = Number(kwh);
+  const power = Number(chargerKw);
+  if (!Number.isFinite(energy) || energy <= 0 || !Number.isFinite(power) || power <= 0) {
+    return { rawMinutes: 60, suggestedMinutes: 60, exceedsMax: false };
+  }
+
+  // Matches the backend formula: kWh / (charger_kW * 0.9).
+  const rawMinutes = Math.ceil((energy / (power * 0.9)) * 60);
+  const roundedUpTo30 = Math.ceil(rawMinutes / 30) * 30;
+  const clamped = Math.min(MAX_DURATION_MINUTES, Math.max(30, roundedUpTo30));
+  return { rawMinutes, suggestedMinutes: clamped, exceedsMax: rawMinutes > MAX_DURATION_MINUTES };
+}
+
+function computeDefaultStartInHostHours(host, durationMinutes) {
+  const candidate = new Date(Date.now() + 30 * 60 * 1000);
+  candidate.setMinutes(Math.ceil(candidate.getMinutes() / 15) * 15, 0, 0);
+
+  if (host.is24Hours) {
+    return candidate;
+  }
+
+  const openMin = parseMinutes(host.openTime);
+  const closeMin = parseMinutes(host.closeTime);
+  if (openMin === null || closeMin === null || openMin === closeMin) {
+    return candidate;
+  }
+
+  const currentMin = candidate.getHours() * 60 + candidate.getMinutes();
+
+  if (openMin < closeMin) {
+    // Daytime schedule (e.g., 08:00 - 22:00).
+    const fitsToday = currentMin >= openMin && currentMin + durationMinutes <= closeMin;
+    if (fitsToday) {
+      return candidate;
+    }
+
+    const result = new Date(candidate);
+    if (currentMin >= openMin) {
+      result.setDate(result.getDate() + 1);
+    }
+    result.setHours(Math.floor(openMin / 60), openMin % 60, 0, 0);
+    return result;
+  }
+
+  // Overnight schedule (e.g., 22:00 - 06:00).
+  const inLateHalf = currentMin >= openMin;
+  const inEarlyHalf = currentMin < closeMin && currentMin + durationMinutes <= closeMin;
+  if (inLateHalf || inEarlyHalf) {
+    return candidate;
+  }
+
+  const result = new Date(candidate);
+  result.setHours(Math.floor(openMin / 60), openMin % 60, 0, 0);
+  return result;
+}
+
 export default function BookingModal({ host, defaultKwh = 10, initialDraft = null, onClose }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const defaultStart = new Date(Date.now() + 30 * 60 * 1000);
-  defaultStart.setMinutes(Math.ceil(defaultStart.getMinutes() / 15) * 15, 0, 0);
+  const initialKwh =
+    initialDraft?.estimatedKwh != null
+      ? String(initialDraft.estimatedKwh)
+      : String(Math.max(1, Number(defaultKwh) || 10));
 
-  const initialDate = initialDraft?.date || (initialDraft?.startLocal?.slice(0, 10) ?? toDateInput(defaultStart));
-  const initialTime = initialDraft?.startTime || (initialDraft?.startLocal?.slice(11, 16) ?? toTimeInput(defaultStart));
+  const initialSuggestion = computeSuggestedDurationMinutes(initialKwh, host.chargerKw);
+  const initialDuration = initialDraft?.durationMinutes || initialSuggestion.suggestedMinutes;
+  const defaultStart = computeDefaultStartInHostHours(host, initialDuration);
+
+  const initialDate =
+    initialDraft?.date || (initialDraft?.startLocal?.slice(0, 10) ?? toDateInput(defaultStart));
+  const initialTime =
+    initialDraft?.startTime || (initialDraft?.startLocal?.slice(11, 16) ?? toTimeInput(defaultStart));
 
   const [date, setDate] = useState(initialDate);
   const [startTime, setStartTime] = useState(initialTime);
-  const [durationMinutes, setDurationMinutes] = useState(initialDraft?.durationMinutes || 60);
-  const [estimatedKwh, setEstimatedKwh] = useState(
-    initialDraft?.estimatedKwh != null
-      ? String(initialDraft.estimatedKwh)
-      : String(Math.max(1, Number(defaultKwh) || 10))
-  );
+  const [durationMinutes, setDurationMinutes] = useState(initialDuration);
+  const [estimatedKwh, setEstimatedKwh] = useState(initialKwh);
   const [busySlots, setBusySlots] = useState([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const hostId = host.hostId || host.id;
+  const suggestion = computeSuggestedDurationMinutes(estimatedKwh, host.chargerKw);
 
   // Close modal with Escape key.
   useEffect(() => {
@@ -199,31 +279,6 @@ export default function BookingModal({ host, defaultKwh = 10, initialDraft = nul
             </label>
           </div>
 
-          <div>
-            <span className="field-label">Duration</span>
-            <div className="duration-group" role="group" aria-label="Booking duration">
-              {DURATIONS.map((d) => (
-                <button
-                  key={d.minutes}
-                  type="button"
-                  className={`tab-btn ${durationMinutes === d.minutes ? 'tab-active' : ''}`}
-                  onClick={() => setDurationMinutes(d.minutes)}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-            {validDates && (
-              <p className="coords-hint">
-                Ends at{' '}
-                <strong>
-                  {endDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </strong>{' '}
-                ({endDateObj.toLocaleDateString()})
-              </p>
-            )}
-          </div>
-
           <label>
             <span>Estimated energy (kWh)</span>
             <input
@@ -236,6 +291,51 @@ export default function BookingModal({ host, defaultKwh = 10, initialDraft = nul
               required
             />
           </label>
+
+          <div>
+            <span className="field-label">Duration (up to 8h)</span>
+            <div className="duration-group" role="group" aria-label="Booking duration">
+              {DURATIONS.map((d) => (
+                <button
+                  key={d.minutes}
+                  type="button"
+                  className={`tab-btn ${durationMinutes === d.minutes ? 'tab-active' : ''}`}
+                  onClick={() => setDurationMinutes(d.minutes)}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            <p className="coords-hint">
+              Suggested: <strong>{formatDuration(suggestion.rawMinutes)}</strong> for {estimatedKwh || 0} kWh at {host.chargerKw} kW
+              {durationMinutes !== suggestion.suggestedMinutes && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="btn-link-inline"
+                    onClick={() => setDurationMinutes(suggestion.suggestedMinutes)}
+                  >
+                    Use {formatDuration(suggestion.suggestedMinutes)}
+                  </button>
+                </>
+              )}
+            </p>
+            {suggestion.exceedsMax && (
+              <p className="warn" style={{ fontSize: '0.82rem', margin: '0.25rem 0 0' }}>
+                Full estimate exceeds 8h — capped at 8h per single booking.
+              </p>
+            )}
+            {validDates && (
+              <p className="coords-hint">
+                Ends at{' '}
+                <strong>
+                  {endDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </strong>{' '}
+                ({endDateObj.toLocaleDateString()})
+              </p>
+            )}
+          </div>
 
           <div className="status-box">
             <div className="status-row">
