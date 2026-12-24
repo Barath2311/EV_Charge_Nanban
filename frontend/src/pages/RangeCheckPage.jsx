@@ -1,16 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import BookingModal from '../components/BookingModal.jsx';
 import MlComparePanel from '../components/MlComparePanel.jsx';
 import RouteMap from '../components/RouteMap.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { getHostTypeLabel, getPlugTypeLabel, PLUG_TYPE_LABELS } from '../utils/labels.js';
+import { COIMBATORE_COORDS, getUserLocation, searchPlace } from '../utils/location.js';
+import { clearPendingBooking, readPendingBooking } from '../utils/pendingBooking.js';
 
-const DEFAULT_ORIGIN = { lat: 13.0827, lon: 80.2707 }; // Chennai
-const DEFAULT_DEST = { lat: 11.9416, lon: 79.8083 };   // Puducherry
+const DEFAULT_DEST = { lat: 11.4102, lon: 76.695 }; // Ooty
 
 export default function RangeCheckPage() {
-  const [origin, setOrigin] = useState(DEFAULT_ORIGIN);
+  const { user, loading: authLoading } = useAuth();
+  const location = useLocation();
+
+  const [origin, setOrigin] = useState(COIMBATORE_COORDS);
   const [destination, setDestination] = useState(DEFAULT_DEST);
   const [pickMode, setPickMode] = useState('destination');
+
+  const [originQuery, setOriginQuery] = useState('');
+  const [destQuery, setDestQuery] = useState('');
+  const [originMatches, setOriginMatches] = useState([]);
+  const [destMatches, setDestMatches] = useState([]);
+  const [placeBusy, setPlaceBusy] = useState(null); // 'origin' | 'destination' | null
+  const [placeError, setPlaceError] = useState('');
 
   const [batteryCapacityKwh, setBatteryCapacityKwh] = useState('40');
   const [currentPercent, setCurrentPercent] = useState('50');
@@ -22,12 +36,86 @@ export default function RangeCheckPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [bookingHost, setBookingHost] = useState(null);
+  const [pendingDraft, setPendingDraft] = useState(null);
+  const [expandedWhyId, setExpandedWhyId] = useState(null);
+  const restoredPendingRef = useRef(false);
+
+  // Default origin to user's location once, falling back to Coimbatore.
+  useEffect(() => {
+    let cancelled = false;
+    getUserLocation().then((loc) => {
+      if (!cancelled) {
+        setOrigin({ lat: loc.lat, lon: loc.lon });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Reopen a saved booking draft if redirected through login.
+  useEffect(() => {
+    if (authLoading || restoredPendingRef.current || user?.role !== 'driver') {
+      return;
+    }
+    const saved = readPendingBooking();
+    if (saved && saved.returnPath === location.pathname) {
+      restoredPendingRef.current = true;
+      setBookingHost(saved.host);
+      setPendingDraft(saved);
+    }
+  }, [authLoading, user, location.pathname]);
 
   function handleMapPick(mode, point) {
     if (mode === 'origin') {
       setOrigin(point);
+      setOriginMatches([]);
     } else {
       setDestination(point);
+      setDestMatches([]);
+    }
+  }
+
+  async function handlePlaceSearch(target) {
+    const query = target === 'origin' ? originQuery : destQuery;
+    setPlaceError('');
+    setPlaceBusy(target);
+
+    try {
+      const matches = await searchPlace(query);
+      if (target === 'origin') {
+        setOriginMatches(matches);
+      } else {
+        setDestMatches(matches);
+      }
+    } catch (err) {
+      setPlaceError(err.message || 'Place search failed.');
+    } finally {
+      setPlaceBusy(null);
+    }
+  }
+
+  function handleSelectPlace(target, place) {
+    if (target === 'origin') {
+      setOrigin({ lat: place.lat, lon: place.lon });
+      setOriginQuery(place.label.split(',')[0]);
+      setOriginMatches([]);
+    } else {
+      setDestination({ lat: place.lat, lon: place.lon });
+      setDestQuery(place.label.split(',')[0]);
+      setDestMatches([]);
+    }
+  }
+
+  async function handleUseMyLocationForOrigin() {
+    setPlaceError('');
+    const loc = await getUserLocation();
+    setOrigin({ lat: loc.lat, lon: loc.lon });
+    setOriginMatches([]);
+    if (loc.fromGeolocation) {
+      setOriginQuery('My location');
+    } else {
+      setPlaceError('Could not read your location. Search by place name or click the map.');
     }
   }
 
@@ -58,6 +146,12 @@ export default function RangeCheckPage() {
     }
   }
 
+  function handleCloseModal() {
+    clearPendingBooking();
+    setBookingHost(null);
+    setPendingDraft(null);
+  }
+
   const calc = result?.directCalculation;
   const route = result?.directRoute;
   const rankedHosts = result?.rankedHosts || [];
@@ -65,12 +159,11 @@ export default function RangeCheckPage() {
   return (
     <main className="page-wide">
       <div className="dashboard-header">
-        <span className="badge">Range Check &amp; Host Ranking • Phase 6</span>
+        <span className="badge">Trip Planner</span>
         <h1>Check Range &amp; Find Reachable Hosts</h1>
         <p className="subtitle">
-          Only hosts within your <strong>reachable range</strong> (keeping a 10% battery reserve)
-          are shown. Each host includes its route detour in <code>needed_kWh</code> and a
-          transparent normalized score breakdown.
+          See whether you can reach your destination with a <strong>10% battery reserve</strong>,
+          and compare only the verified chargers you can actually reach along the way.
         </p>
       </div>
 
@@ -112,6 +205,101 @@ export default function RangeCheckPage() {
 
         <section className="card-wide">
           <h2>Vehicle &amp; Trip Inputs</h2>
+
+          <div className="place-search-group">
+            <label className="field-label" htmlFor="origin-search">
+              Origin place
+            </label>
+            <div className="place-search-row">
+              <input
+                id="origin-search"
+                type="text"
+                placeholder="e.g., Coimbatore"
+                value={originQuery}
+                onChange={(e) => setOriginQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handlePlaceSearch('origin');
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={placeBusy === 'origin'}
+                onClick={() => handlePlaceSearch('origin')}
+              >
+                {placeBusy === 'origin' ? '...' : 'Search'}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={handleUseMyLocationForOrigin}
+              >
+                Use my location
+              </button>
+            </div>
+            {originMatches.length > 0 && (
+              <ul className="place-results">
+                {originMatches.map((m, idx) => (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      className="place-option"
+                      onClick={() => handleSelectPlace('origin', m)}
+                    >
+                      {m.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <label className="field-label" htmlFor="dest-search" style={{ marginTop: '0.75rem' }}>
+              Destination place
+            </label>
+            <div className="place-search-row">
+              <input
+                id="dest-search"
+                type="text"
+                placeholder="e.g., Ooty, Madurai, Chennai"
+                value={destQuery}
+                onChange={(e) => setDestQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handlePlaceSearch('destination');
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={placeBusy === 'destination'}
+                onClick={() => handlePlaceSearch('destination')}
+              >
+                {placeBusy === 'destination' ? '...' : 'Search'}
+              </button>
+            </div>
+            {destMatches.length > 0 && (
+              <ul className="place-results">
+                {destMatches.map((m, idx) => (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      className="place-option"
+                      onClick={() => handleSelectPlace('destination', m)}
+                    >
+                      {m.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {placeError && <p className="error" style={{ fontSize: '0.84rem', margin: '0.45rem 0 0' }}>{placeError}</p>}
+          </div>
 
           <form onSubmit={handleSubmit} className="form">
             <div className="form-row">
@@ -160,12 +348,11 @@ export default function RangeCheckPage() {
                 <span>Plug type filter</span>
                 <select value={plugType} onChange={(e) => setPlugType(e.target.value)}>
                   <option value="">Any plug</option>
-                  <option value="type2">Type 2</option>
-                  <option value="ccs2">CCS2</option>
-                  <option value="bharat_ac001">Bharat AC-001</option>
-                  <option value="bharat_dc001">Bharat DC-001</option>
-                  <option value="gb_t">GB/T</option>
-                  <option value="wall_15a">15A Wall</option>
+                  {Object.entries(PLUG_TYPE_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
@@ -180,7 +367,7 @@ export default function RangeCheckPage() {
             </label>
 
             <button type="submit" disabled={loading}>
-              {loading ? 'Routing & ranking reachable hosts...' : 'Check Range & Rank Hosts'}
+              {loading ? 'Checking route & chargers...' : 'Check Range & Rank Hosts'}
             </button>
           </form>
 
@@ -188,32 +375,41 @@ export default function RangeCheckPage() {
             <div className="range-result">
               {route.isFallback && (
                 <div className="alert-warn">
-                  OSRM was unreachable — showing a <strong>straight-line Haversine estimate</strong>.
-                  Actual road distance will be longer.
+                  Road routing is temporarily unavailable — showing a{' '}
+                  <strong>straight-line distance estimate</strong>. Actual driving distance will be
+                  longer.
                 </div>
               )}
 
-              <div className={calc.canReachDestination ? 'alert-success' : 'alert-error'}>
-                {calc.canReachDestination ? (
-                  <strong>You can reach the destination with at least 10% reserve!</strong>
-                ) : (
-                  <strong>
-                    Direct shortfall: {calc.shortfallKwh} kWh needed before reaching destination.
-                  </strong>
-                )}
+              <div
+                className={`reach-card ${
+                  calc.canReachDestination
+                    ? 'reach-yes'
+                    : calc.requiresMultipleStops
+                      ? 'reach-multi'
+                      : 'reach-no'
+                }`}
+              >
+                <span className="reach-kicker">Can you reach your destination?</span>
+                <strong className="reach-verdict">
+                  {calc.canReachDestination
+                    ? 'Yes — enough charge'
+                    : calc.requiresMultipleStops
+                      ? 'Multiple stops needed'
+                      : 'Charging stop needed'}
+                </strong>
+                <p className="reach-detail">
+                  {calc.canReachDestination
+                    ? `You can travel ${result.reachableKm} km while keeping your 10% reserve (${calc.reserveKwh} kWh).`
+                    : `Shortfall of ${calc.shortfallKwh} kWh on this ${route.distanceKm} km trip (keeping a 10% reserve).`}
+                </p>
               </div>
-
-              {calc.requiresMultipleStops && (
-                <div className="alert-warn">
-                  <strong>Multiple charging stops required:</strong> total needed energy (
-                  {calc.neededKwh} kWh) exceeds your full battery capacity ({calc.batteryCapacityKwh}{' '}
-                  kWh).
-                </div>
-              )}
 
               <div className="status-box">
                 <div className="status-row">
-                  <span className="label">Direct route ({route.source})</span>
+                  <span className="label">
+                    Direct distance{route.isFallback ? ' (straight-line est.)' : ''}
+                  </span>
                   <span className="value">{route.distanceKm} km</span>
                 </div>
                 <div className="status-row">
@@ -268,7 +464,7 @@ export default function RangeCheckPage() {
                       <div>
                         <h3>{host.title}</h3>
                         <p className="listing-meta">
-                          {host.hostType} • {host.chargerKw} kW • {host.plugType} •{' '}
+                          {getHostTypeLabel(host.hostType)} • {host.chargerKw} kW • {getPlugTypeLabel(host.plugType)} •{' '}
                           {host.distanceFromOriginKm} km from origin
                         </p>
                       </div>
@@ -289,12 +485,14 @@ export default function RangeCheckPage() {
                   <p className="listing-address">{host.displayAddress}</p>
 
                   <div className="listing-details">
-                    <span>Detour: +{host.detourKm} km ({host.routeSource})</span>
+                    <span>
+                      Detour: +{host.detourKm} km{host.isRouteFallback ? ' (est.)' : ''}
+                    </span>
                     <span>₹{Number(host.pricePerKwh).toFixed(2)} / kWh</span>
                     <span>
                       {host.ratingCount > 0
                         ? `★ ${Number(host.avgRating).toFixed(1)} (${host.ratingCount})`
-                        : 'New host (neutral prior)'}
+                        : 'New host'}
                     </span>
                   </div>
 
@@ -309,21 +507,36 @@ export default function RangeCheckPage() {
                     </span>
                   </div>
 
-                  <div className="score-grid">
-                    <ScoreBar label="Detour (30%)" value={host.scoreBreakdown.detourScore} />
-                    <ScoreBar label="Speed (25%)" value={host.scoreBreakdown.speedScore} />
-                    <ScoreBar label="Price (20%)" value={host.scoreBreakdown.priceScore} />
-                    <ScoreBar label="Rating (15%)" value={host.scoreBreakdown.ratingScore} />
-                    <ScoreBar label="Open (10%)" value={host.scoreBreakdown.availabilityScore} />
-                  </div>
+                  {expandedWhyId === host.hostId && (
+                    <div className="score-grid">
+                      <ScoreBar label="Detour (30%)" value={host.scoreBreakdown.detourScore} />
+                      <ScoreBar label="Speed (25%)" value={host.scoreBreakdown.speedScore} />
+                      <ScoreBar label="Price (20%)" value={host.scoreBreakdown.priceScore} />
+                      <ScoreBar label="Rating (15%)" value={host.scoreBreakdown.ratingScore} />
+                      <ScoreBar label="Open (10%)" value={host.scoreBreakdown.availabilityScore} />
+                    </div>
+                  )}
 
                   <div className="actions-row" style={{ marginTop: '0.85rem' }}>
                     <button
                       type="button"
                       className="btn-sm"
-                      onClick={() => setBookingHost(host)}
+                      onClick={() => {
+                        setPendingDraft(null);
+                        setBookingHost(host);
+                      }}
                     >
                       Book Slot at #{host.rank}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      aria-expanded={expandedWhyId === host.hostId}
+                      onClick={() =>
+                        setExpandedWhyId((prev) => (prev === host.hostId ? null : host.hostId))
+                      }
+                    >
+                      {expandedWhyId === host.hostId ? 'Hide details ▲' : 'Why this host? ▼'}
                     </button>
                   </div>
                 </article>
@@ -346,7 +559,8 @@ export default function RangeCheckPage() {
         <BookingModal
           host={bookingHost}
           defaultKwh={bookingHost.shortfallKwhWithDetour || 10}
-          onClose={() => setBookingHost(null)}
+          initialDraft={pendingDraft}
+          onClose={handleCloseModal}
         />
       )}
     </main>

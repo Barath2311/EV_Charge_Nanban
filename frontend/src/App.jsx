@@ -8,6 +8,7 @@ import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MapSearchPage from './pages/MapSearchPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 import RangeCheckPage from './pages/RangeCheckPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 
@@ -58,6 +59,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

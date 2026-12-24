@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { getHostTypeLabel, getPlugTypeLabel } from '../utils/labels.js';
+import { getCssVar } from '../utils/theme.js';
 
-const HOST_COLORS = {
-  hotel: '#0369a1',
-  restaurant: '#c2410c',
-  market: '#7e22ce',
-  home: '#0b6e4f',
+const HOST_PIN_CLASSES = {
+  hotel: 'cn-host-pin-hotel',
+  restaurant: 'cn-host-pin-restaurant',
+  market: 'cn-host-pin-market',
+  home: 'cn-host-pin-home',
 };
 
 function createCenterIcon() {
@@ -19,11 +21,11 @@ function createCenterIcon() {
 }
 
 function createHostIcon(hostType, isApproximate) {
-  const color = HOST_COLORS[hostType] || '#0b6e4f';
-  const dashed = isApproximate ? 'border-style: dashed;' : '';
+  const typeClass = HOST_PIN_CLASSES[hostType] || 'cn-host-pin-home';
+  const approxClass = isApproximate ? ' cn-host-pin-approx' : '';
   return L.divIcon({
     className: 'cn-map-pin-wrapper',
-    html: `<div class="cn-host-pin" style="background:${color};${dashed}"></div>`,
+    html: `<div class="cn-host-pin ${typeClass}${approxClass}"></div>`,
     iconSize: [20, 20],
     iconAnchor: [10, 10],
   });
@@ -84,15 +86,17 @@ export default function SearchMap({ center, radiusKm, hosts, onCenterChange, sel
       return;
     }
 
+    const accentColor = getCssVar('--accent');
+    const homeColor = getCssVar('--host-home');
     const overlays = overlaysRef.current;
     overlays.clearLayers();
 
     // Draw search center and radius circle.
     L.circle([center.lat, center.lon], {
       radius: radiusKm * 1000,
-      color: '#0b6e4f',
-      fillColor: '#0b6e4f',
-      fillOpacity: 0.06,
+      color: accentColor,
+      fillColor: accentColor,
+      fillOpacity: 0.08,
       weight: 1.5,
     }).addTo(overlays);
 
@@ -107,15 +111,15 @@ export default function SearchMap({ center, radiusKm, hosts, onCenterChange, sel
       });
 
       const privacyNote = host.isApproximateLocation
-        ? '<br/><em style="color:#0b6e4f;">Approximate pin (home host privacy)</em>'
+        ? '<br/><span class="cn-popup-privacy">Approximate pin (home host privacy)</span>'
         : '';
 
       const distanceText = host.distanceKm != null ? `${host.distanceKm} km away` : '';
 
       marker.bindPopup(`
-        <div style="min-width:190px;">
+        <div class="cn-popup-body">
           <strong>${escapeHtml(host.title)}</strong><br/>
-          <span style="text-transform:capitalize;">${escapeHtml(host.hostType)}</span> • ${escapeHtml(host.chargerKw)} kW • ${escapeHtml(host.plugType)}<br/>
+          <span>${escapeHtml(getHostTypeLabel(host.hostType))}</span> • ${escapeHtml(host.chargerKw)} kW • ${escapeHtml(getPlugTypeLabel(host.plugType))}<br/>
           <strong>₹${Number(host.pricePerKwh).toFixed(2)}/kWh</strong> • ${host.isOpenNow ? 'Open now' : 'Closed now'}<br/>
           ${distanceText ? `<span>${escapeHtml(distanceText)}</span><br/>` : ''}
           <span>${escapeHtml(host.displayAddress)}</span>
@@ -128,10 +132,10 @@ export default function SearchMap({ center, radiusKm, hosts, onCenterChange, sel
       if (host.isApproximateLocation) {
         L.circle([host.latitude, host.longitude], {
           radius: 260,
-          color: '#0b6e4f',
+          color: homeColor,
           dashArray: '4 4',
-          weight: 1,
-          fillOpacity: 0.08,
+          weight: 1.5,
+          fillOpacity: 0.1,
         }).addTo(overlays);
       }
 

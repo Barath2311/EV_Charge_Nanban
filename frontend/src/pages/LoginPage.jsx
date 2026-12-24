@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { clearPendingBooking, readPendingBooking } from '../utils/pendingBooking.js';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -8,6 +9,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -18,7 +20,13 @@ export default function LoginPage() {
 
     try {
       const user = await login(email, password);
-      navigate(`/${user.role}`);
+      const pending = readPendingBooking();
+      if (pending?.returnPath && user.role === 'driver') {
+        navigate(pending.returnPath);
+      } else {
+        if (pending) clearPendingBooking();
+        navigate(`/${user.role}`);
+      }
     } catch (err) {
       setError(err.message || 'Login failed.');
     } finally {
@@ -49,13 +57,23 @@ export default function LoginPage() {
 
           <label>
             <span>Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              required
-            />
+            <div className="password-field">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                required
+              />
+              <button
+                type="button"
+                className="btn-secondary btn-sm password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </label>
 
           <button type="submit" disabled={submitting}>

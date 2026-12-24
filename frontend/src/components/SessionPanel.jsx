@@ -165,7 +165,7 @@ export default function SessionPanel({ booking, isDriver, onChanged }) {
                   hour: '2-digit',
                   minute: '2-digit',
                 })}{' '}
-                IST • Stored as HMAC-SHA256 only
+                IST • Single-use start code
               </span>
             </div>
           )}
@@ -227,7 +227,7 @@ export default function SessionPanel({ booking, isDriver, onChanged }) {
             </span>
           </div>
           <div className="status-row">
-            <span className="label">Price snapshot</span>
+            <span className="label">Locked rate</span>
             <span className="value">₹{Number(session.unitPriceSnapshot).toFixed(2)} / kWh</span>
           </div>
           <div className="status-row">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { clearPendingBooking, readPendingBooking } from '../utils/pendingBooking.js';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -9,6 +10,7 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState('driver');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -20,7 +22,13 @@ export default function RegisterPage() {
 
     try {
       const user = await register({ fullName, email, password, role });
-      navigate(`/${user.role}`);
+      const pending = readPendingBooking();
+      if (pending?.returnPath && user.role === 'driver') {
+        navigate(pending.returnPath);
+      } else {
+        if (pending) clearPendingBooking();
+        navigate(`/${user.role}`);
+      }
     } catch (err) {
       setError(err.message || 'Registration failed.');
     } finally {
@@ -34,8 +42,7 @@ export default function RegisterPage() {
         <span className="badge">Create Account</span>
         <h1>Join ChargeNanban</h1>
         <p className="subtitle">
-          Public signup supports Driver and Host accounts only. Admin accounts are seeded by server
-          configuration.
+          Sign up as a Driver to find and book chargers, or as a Host to share yours.
         </p>
 
         {error && <div className="alert-error">{error}</div>}
@@ -67,14 +74,24 @@ export default function RegisterPage() {
 
           <label>
             <span>Password (minimum 8 characters)</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
-              minLength={8}
-              required
-            />
+            <div className="password-field">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                minLength={8}
+                required
+              />
+              <button
+                type="button"
+                className="btn-secondary btn-sm password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </label>
 
           <label>

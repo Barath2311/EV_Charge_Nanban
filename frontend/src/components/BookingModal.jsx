@@ -1,44 +1,93 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { getHostTypeLabel, getPlugTypeLabel } from '../utils/labels.js';
+import { clearPendingBooking, savePendingBooking } from '../utils/pendingBooking.js';
 
-function toLocalDateTimeInput(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+const DURATIONS = [
+  { minutes: 30, label: '30m' },
+  { minutes: 60, label: '1h' },
+  { minutes: 120, label: '2h' },
+];
+
+function pad(n) {
+  return String(n).padStart(2, '0');
 }
 
-export default function BookingModal({ host, defaultKwh = 10, onClose }) {
+function toDateInput(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function toTimeInput(date) {
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export default function BookingModal({ host, defaultKwh = 10, initialDraft = null, onClose }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const defaultStart = new Date(Date.now() + 30 * 60 * 1000);
   defaultStart.setMinutes(Math.ceil(defaultStart.getMinutes() / 15) * 15, 0, 0);
-  const defaultEnd = new Date(defaultStart.getTime() + 60 * 60 * 1000);
 
-  const [startLocal, setStartLocal] = useState(toLocalDateTimeInput(defaultStart));
-  const [endLocal, setEndLocal] = useState(toLocalDateTimeInput(defaultEnd));
-  const [estimatedKwh, setEstimatedKwh] = useState(String(Math.max(1, Number(defaultKwh) || 10)));
+  const initialDate = initialDraft?.date || (initialDraft?.startLocal?.slice(0, 10) ?? toDateInput(defaultStart));
+  const initialTime = initialDraft?.startTime || (initialDraft?.startLocal?.slice(11, 16) ?? toTimeInput(defaultStart));
+
+  const [date, setDate] = useState(initialDate);
+  const [startTime, setStartTime] = useState(initialTime);
+  const [durationMinutes, setDurationMinutes] = useState(initialDraft?.durationMinutes || 60);
+  const [estimatedKwh, setEstimatedKwh] = useState(
+    initialDraft?.estimatedKwh != null
+      ? String(initialDraft.estimatedKwh)
+      : String(Math.max(1, Number(defaultKwh) || 10))
+  );
   const [busySlots, setBusySlots] = useState([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const hostId = host.hostId || host.id;
 
+  // Close modal with Escape key.
   useEffect(() => {
-    const selectedDate = startLocal.slice(0, 10);
-    if (!selectedDate) return;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
-    apiFetch(`/api/hosts/${hostId}/booked-slots?date=${selectedDate}`)
+  useEffect(() => {
+    if (!date) return;
+    apiFetch(`/api/hosts/${hostId}/booked-slots?date=${date}`)
       .then(setBusySlots)
       .catch(() => setBusySlots([]));
-  }, [hostId, startLocal.slice(0, 10)]);
+  }, [hostId, date]);
+
+  const startDateObj = new Date(`${date}T${startTime}:00`);
+  const endDateObj = new Date(startDateObj.getTime() + durationMinutes * 60 * 1000);
+  const validDates = !Number.isNaN(startDateObj.getTime()) && !Number.isNaN(endDateObj.getTime());
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
 
+    if (!validDates) {
+      setError('Please pick a valid date and start time.');
+      return;
+    }
+
     if (!user) {
+      savePendingBooking({
+        host,
+        date,
+        startTime,
+        durationMinutes,
+        estimatedKwh,
+        returnPath: location.pathname,
+      });
       navigate('/login');
       return;
     }
@@ -54,11 +103,12 @@ export default function BookingModal({ host, defaultKwh = 10, onClose }) {
         method: 'POST',
         body: JSON.stringify({
           hostListingId: hostId,
-          startTime: new Date(startLocal).toISOString(),
-          endTime: new Date(endLocal).toISOString(),
+          startTime: startDateObj.toISOString(),
+          endTime: endDateObj.toISOString(),
           estimatedKwh: Number(estimatedKwh),
         }),
       });
+      clearPendingBooking();
       onClose();
       navigate('/bookings');
     } catch (err) {
@@ -71,17 +121,30 @@ export default function BookingModal({ host, defaultKwh = 10, onClose }) {
   const estimatedCost = (Number(estimatedKwh) || 0) * Number(host.pricePerKwh || 0);
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Book charging slot">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Book charging slot"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="modal-card">
         <div className="listing-top">
           <div>
             <span className="badge">Book Slot</span>
             <h2>{host.title}</h2>
             <p className="listing-meta">
-              {host.hostType} • {host.chargerKw} kW • {host.plugType} • ₹{Number(host.pricePerKwh).toFixed(2)}/kWh
+              {getHostTypeLabel(host.hostType)} • {host.chargerKw} kW • {getPlugTypeLabel(host.plugType)} • ₹{Number(host.pricePerKwh).toFixed(2)}/kWh
             </p>
           </div>
-          <button type="button" className="btn-secondary btn-sm" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            aria-label="Close booking dialog"
+            onClick={onClose}
+          >
             ✕
           </button>
         </div>
@@ -91,12 +154,13 @@ export default function BookingModal({ host, defaultKwh = 10, onClose }) {
           <strong>
             {host.is24Hours ? 'Open 24 hours' : `${host.openTime} – ${host.closeTime} (IST)`}
           </strong>
-          . Confirmed bookings expire automatically if OTP is not verified within <strong>15 minutes</strong> of start time.
+          . Confirmed bookings expire automatically if the start code is not verified within{' '}
+          <strong>15 minutes</strong> of start time.
         </p>
 
         {busySlots.length > 0 && (
           <div className="busy-box">
-            <strong>Already booked on {startLocal.slice(0, 10)}:</strong>
+            <strong>Already booked on {date}:</strong>
             <ul>
               {busySlots.map((slot, idx) => (
                 <li key={idx}>
@@ -115,24 +179,49 @@ export default function BookingModal({ host, defaultKwh = 10, onClose }) {
         <form onSubmit={handleSubmit} className="form">
           <div className="form-row">
             <label>
-              <span>Start time (local)</span>
+              <span>Date</span>
               <input
-                type="datetime-local"
-                value={startLocal}
-                onChange={(e) => setStartLocal(e.target.value)}
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
                 required
               />
             </label>
 
             <label>
-              <span>End time (local)</span>
+              <span>Start time</span>
               <input
-                type="datetime-local"
-                value={endLocal}
-                onChange={(e) => setEndLocal(e.target.value)}
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
                 required
               />
             </label>
+          </div>
+
+          <div>
+            <span className="field-label">Duration</span>
+            <div className="duration-group" role="group" aria-label="Booking duration">
+              {DURATIONS.map((d) => (
+                <button
+                  key={d.minutes}
+                  type="button"
+                  className={`tab-btn ${durationMinutes === d.minutes ? 'tab-active' : ''}`}
+                  onClick={() => setDurationMinutes(d.minutes)}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            {validDates && (
+              <p className="coords-hint">
+                Ends at{' '}
+                <strong>
+                  {endDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </strong>{' '}
+                ({endDateObj.toLocaleDateString()})
+              </p>
+            )}
           </div>
 
           <label>
@@ -150,7 +239,7 @@ export default function BookingModal({ host, defaultKwh = 10, onClose }) {
 
           <div className="status-box">
             <div className="status-row">
-              <span className="label">Price snapshot</span>
+              <span className="label">Locked rate</span>
               <span className="value">₹{Number(host.pricePerKwh).toFixed(2)} / kWh</span>
             </div>
             <div className="status-row">
@@ -161,7 +250,7 @@ export default function BookingModal({ host, defaultKwh = 10, onClose }) {
 
           <div className="actions-row">
             <button type="submit" disabled={submitting}>
-              {submitting ? 'Booking...' : 'Confirm Booking'}
+              {submitting ? 'Booking...' : user ? 'Confirm Booking' : 'Login to Book'}
             </button>
             <button type="button" className="btn-secondary" onClick={onClose}>
               Cancel

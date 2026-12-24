@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api/client.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import { getHostTypeLabel, getPlugTypeLabel } from '../utils/labels.js';
 
 const TABS = [
   { key: 'pending', label: 'Pending' },
@@ -81,7 +83,7 @@ export default function AdminVerificationPage() {
   return (
     <main className="page-wide">
       <div className="dashboard-header">
-        <span className="badge">Admin Dashboard • Phase 3</span>
+        <span className="badge">Admin Review</span>
         <h1>Host Verification Queue</h1>
         <p className="subtitle">
           Only <strong>verified</strong> and <strong>active</strong> listings appear in public
@@ -129,7 +131,7 @@ export default function AdminVerificationPage() {
       {notice && <div className="alert-success">{notice}</div>}
 
       <section className="card-wide">
-        {loading && <p className="label">Loading listings...</p>}
+        {loading && <LoadingSkeleton count={3} />}
 
         {!loading && listings.length === 0 && (
           <p className="subtitle">No listings with status &ldquo;{statusFilter}&rdquo;.</p>
@@ -146,7 +148,7 @@ export default function AdminVerificationPage() {
                   <div>
                     <h3>{item.title}</h3>
                     <p className="listing-meta">
-                      {item.hostType} • {item.city} • {item.chargerKw} kW • {item.plugType}
+                      {getHostTypeLabel(item.hostType)} • {item.city} • {item.chargerKw} kW • {getPlugTypeLabel(item.plugType)}
                     </p>
                   </div>
                   <div className="pill-group">
