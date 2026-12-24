@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { COIMBATORE_COORDS } from '../utils/location.js';
 
 const DEFAULT_CENTER = [COIMBATORE_COORDS.lat, COIMBATORE_COORDS.lon]; // Coimbatore
