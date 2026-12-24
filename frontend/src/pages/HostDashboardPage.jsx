@@ -470,11 +470,11 @@ export default function HostDashboardPage() {
               )}
 
               {formStep < 3 ? (
-                <button type="button" onClick={handleNextStep}>
+                <button key="next-step-btn" type="button" onClick={handleNextStep}>
                   Next step
                 </button>
               ) : (
-                <button type="submit" disabled={submitting}>
+                <button key="submit-listing-btn" type="submit" disabled={submitting}>
                   {submitting
                     ? 'Saving...'
                     : editingId
