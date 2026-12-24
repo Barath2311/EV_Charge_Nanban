@@ -49,11 +49,13 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
+const EMPTY_HOSTS = [];
+
 export default function RouteMap({
   origin,
   destination,
   route,
-  rankedHosts = [],
+  rankedHosts = EMPTY_HOSTS,
   selectedHostId = null,
   onSelectHost,
   pickMode,
@@ -61,7 +63,8 @@ export default function RouteMap({
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
-  const layerRef = useRef(null);
+  const routeLayerRef = useRef(null);
+  const markerLayerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
   const onSelectHostRef = useRef(onSelectHost);
@@ -89,7 +92,8 @@ export default function RouteMap({
       attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
 
-    const layer = L.layerGroup().addTo(map);
+    const routeLayer = L.layerGroup().addTo(map);
+    const markerLayer = L.layerGroup().addTo(map);
 
     map.on('click', (event) => {
       onPickRef.current(pickModeRef.current, {
@@ -99,25 +103,28 @@ export default function RouteMap({
     });
 
     mapRef.current = map;
-    layerRef.current = layer;
+    routeLayerRef.current = routeLayer;
+    markerLayerRef.current = markerLayer;
 
     return () => {
       map.remove();
       mapRef.current = null;
-      layerRef.current = null;
+      routeLayerRef.current = null;
+      markerLayerRef.current = null;
     };
   }, []);
 
+  // Draw route & fit map bounds ONLY when origin, destination, or route changes.
   useEffect(() => {
-    if (!mapRef.current || !layerRef.current) {
+    if (!mapRef.current || !routeLayerRef.current) {
       return;
     }
 
     const routeOsrmColor = getCssVar('--map-route-osrm');
     const routeFallbackColor = getCssVar('--map-route-fallback');
     const outlineColor = getCssVar('--map-pin-border');
-    const layer = layerRef.current;
-    layer.clearLayers();
+    const routeLayer = routeLayerRef.current;
+    routeLayer.clearLayers();
 
     if (route?.geometry?.length >= 2) {
       const latLngs = route.geometry.map((p) => [p.latitude, p.longitude]);
@@ -129,7 +136,7 @@ export default function RouteMap({
         opacity: 0.72,
         lineJoin: 'round',
         lineCap: 'round',
-      }).addTo(layer);
+      }).addTo(routeLayer);
 
       const polyline = L.polyline(latLngs, {
         color: route.isFallback ? routeFallbackColor : routeOsrmColor,
@@ -138,7 +145,7 @@ export default function RouteMap({
         lineJoin: 'round',
         lineCap: 'round',
         dashArray: route.isFallback ? '10 10' : null,
-      }).addTo(layer);
+      }).addTo(routeLayer);
 
       mapRef.current.fitBounds(polyline.getBounds(), {
         padding: [48, 48],
@@ -154,20 +161,30 @@ export default function RouteMap({
         maxZoom: 14,
       });
     }
+  }, [origin.lat, origin.lon, destination.lat, destination.lon, route]);
+
+  // Redraw A/B and ranked host markers without re-fitting bounds when selection changes.
+  useEffect(() => {
+    if (!mapRef.current || !markerLayerRef.current) {
+      return;
+    }
+
+    const markerLayer = markerLayerRef.current;
+    markerLayer.clearLayers();
 
     L.marker([origin.lat, origin.lon], {
       icon: createMarkerIcon('A', 'cn-route-pin-origin'),
       zIndexOffset: 200,
     })
       .bindPopup('<strong>Origin (A)</strong>')
-      .addTo(layer);
+      .addTo(markerLayer);
 
     L.marker([destination.lat, destination.lon], {
       icon: createMarkerIcon('B', 'cn-route-pin-dest'),
       zIndexOffset: 200,
     })
       .bindPopup('<strong>Destination (B)</strong>')
-      .addTo(layer);
+      .addTo(markerLayer);
 
     for (const host of rankedHosts) {
       const isSelected = Boolean(selectedHostId && selectedHostId === host.hostId);
@@ -189,13 +206,13 @@ export default function RouteMap({
         onSelectHostRef.current?.(host.hostId);
       });
 
-      marker.addTo(layer);
+      marker.addTo(markerLayer);
 
       if (isSelected) {
         marker.openPopup();
       }
     }
-  }, [origin, destination, route, rankedHosts, selectedHostId]);
+  }, [origin.lat, origin.lon, destination.lat, destination.lon, rankedHosts, selectedHostId]);
 
   return <div ref={containerRef} className="leaflet-search-map" />;
 }

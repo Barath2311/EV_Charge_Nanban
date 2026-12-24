@@ -10,6 +10,7 @@ import { COIMBATORE_COORDS, getUserLocation, searchPlace } from '../utils/locati
 import { clearPendingBooking, readPendingBooking } from '../utils/pendingBooking.js';
 
 const DEFAULT_DEST = { lat: 11.4102, lon: 76.695 }; // Ooty
+const EMPTY_HOSTS = [];
 
 export default function RangeCheckPage() {
   const { user, loading: authLoading } = useAuth();
@@ -179,7 +180,7 @@ export default function RangeCheckPage() {
 
   const calc = result?.directCalculation;
   const route = result?.directRoute;
-  const rankedHosts = result?.rankedHosts || [];
+  const rankedHosts = result?.rankedHosts ?? EMPTY_HOSTS;
 
   return (
     <main className="page-wide">
