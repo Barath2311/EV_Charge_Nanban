@@ -59,6 +59,7 @@ export default function SearchMap({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const overlaysRef = useRef(null);
+  const prevRadiusRef = useRef(radiusKm);
   const onCenterChangeRef = useRef(onCenterChange);
   const onSelectHostRef = useRef(onSelectHost);
 
@@ -112,13 +113,18 @@ export default function SearchMap({
     overlays.clearLayers();
 
     // Draw search center and radius circle.
-    L.circle([center.lat, center.lon], {
+    const radiusCircle = L.circle([center.lat, center.lon], {
       radius: radiusKm * 1000,
       color: accentColor,
       fillColor: accentColor,
       fillOpacity: 0.08,
       weight: 1.5,
     }).addTo(overlays);
+
+    if (prevRadiusRef.current !== radiusKm) {
+      prevRadiusRef.current = radiusKm;
+      mapRef.current.fitBounds(radiusCircle.getBounds(), { padding: [24, 24] });
+    }
 
     L.marker([center.lat, center.lon], { icon: createCenterIcon() })
       .bindPopup('<strong>Search center</strong><br/>Click anywhere on the map to move.')
